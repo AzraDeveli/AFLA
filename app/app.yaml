@@ -1,0 +1,9 @@
+# Arduino App Lab application descriptor.
+# Brick ids follow the folder names in arduino/app-bricks-py; verify the
+# exact syntax in App Lab on first deploy (docs/deploy-unoq.md).
+name: AFLA
+description: Dried-fig aflatoxin pre-sorter - UV + white light imaging, YOLO, tilting tray
+icon: "🔬"
+bricks:
+  - arduino:web_ui
+  - arduino:dbstorage_sqlstore

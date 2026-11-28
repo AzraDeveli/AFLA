@@ -1,0 +1,4 @@
+# Linux-side dependencies (App Lab installs these into the app container).
+numpy
+opencv-python-headless
+PyYAML
