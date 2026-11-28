@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""AFLA world manager - everything in the simulation that is *not* AFLA.
+
+1. Feeder      : spawns procedurally generated figs at the start of the belt
+                 (the hopper / singulator of the real machine).
+2. Optics      : emulates BGY fluorescence. While the UV LED is on
+                 (/afla/sim/uv), fluorescent spots on infected figs become
+                 emissive green-yellow, scaled by UV duty and spot strength.
+3. Judge       : watches where every fig ends up (clean bin, suspicious bin,
+                 lost), compares it with the ground truth and writes
+                 sim/results/<run>/figs.csv + summary.json.
+
+Ground truth never leaves this process - the AFLA app only sees pixels.
+
+    python3 sim/tools/world_manager.py --figs 40 --infected 0.3 --seed 1
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import random
+import signal
+import sys
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from gz.msgs10.boolean_pb2 import Boolean
+from gz.msgs10.double_pb2 import Double
+from gz.msgs10.entity_factory_pb2 import EntityFactory
+from gz.msgs10.entity_pb2 import Entity
+from gz.msgs10.material_color_pb2 import MaterialColor
+from gz.msgs10.pose_v_pb2 import Pose_V
+from gz.msgs10.stringmsg_pb2 import StringMsg
+from gz.transport13 import Node
+
+# --- geometry (must match sim/worlds/afla_cabin.sdf) -----------------------
+SPAWN_X, SPAWN_Z = -0.40, 0.115
+SPAWN_CLEAR_X = -0.31          # next fig only when the last one passed this x
+CLEAN_BIN_Y, SUSPECT_BIN_Y = 0.04, -0.04
+BIN_TOP_Z = 0.035
+SETTLE_S = 0.8                 # fig must rest in a bin this long to count
+
+# Fluorescence colour (emissive, before the camera's yellow filter). BGY of
+# aflatoxin-producing Aspergillus peaks near 490-510 nm.
+BGY = (0.45, 1.0, 0.25)
+STRENGTHS = {"weak": 0.35, "medium": 0.65, "strong": 1.0}
+MAX_SPOTS = 3
+
+
+@dataclass
+class Fig:
+    name: str
+    infected: bool
+    strength: str = ""
+    spots: int = 0
+    sugar: int = 0
+    hidden: bool = False         # spots only on the underside (camera cannot see)
+    sdf: str = field(default="", repr=False)
+    y0: float = 0.0
+    yaw: float = 0.0
+    t_spawn: float = 0.0
+    outcome: str = ""            # "clean_bin", "suspect_bin", "lost"
+    t_done: float = 0.0
+    pos: tuple = (0.0, 0.0, 0.0)
+    _since: float = field(default=0.0, repr=False)
+    _where: str = field(default="", repr=False)
+
+
+def fig_sdf(fig: Fig, rng: random.Random) -> str:
+    rx, ry = rng.uniform(0.016, 0.020), rng.uniform(0.014, 0.018)
+    rz = rng.uniform(0.0085, 0.0105)
+    radius = (rx + ry) / 2 - 0.001
+    mass = rng.uniform(0.012, 0.020)
+    ixx = mass * (3 * radius**2 + (2 * rz) ** 2) / 12
+    izz = mass * radius**2 / 2
+    # dried fig skin: golden brown, varying
+    base = (rng.uniform(0.42, 0.58), rng.uniform(0.26, 0.36), rng.uniform(0.10, 0.16))
+    body = (f'<visual name="skin"><geometry><ellipsoid><radii>{rx} {ry} {rz}</radii></ellipsoid>'
+            f'</geometry><material><ambient>{base[0]*.6} {base[1]*.6} {base[2]*.6} 1</ambient>'
+            f'<diffuse>{base[0]} {base[1]} {base[2]} 1</diffuse><specular>0.05 0.05 0.05 1</specular>'
+            f'</material></visual>')
+
+    def surface_point(r_scale, bottom=False):
+        a = rng.uniform(0, 2 * math.pi)
+        d = math.sqrt(rng.uniform(0, 1)) * r_scale
+        x, y = d * rx * math.cos(a), d * ry * math.sin(a)
+        z = rz * math.sqrt(max(0.0, 1 - (x / rx) ** 2 - (y / ry) ** 2))
+        return x, y, (-z if bottom else z)
+
+    spots = []
+    for i in range(fig.spots):
+        x, y, z = surface_point(0.65, bottom=fig.hidden)
+        r = rng.uniform(0.0022, 0.0038)
+        if fig.hidden:
+            z += r * 1.1  # mirror the sink-in offset below for the underside
+        # Under white light a BGY spot is only a slightly paler blemish.
+        c = tuple(min(1.0, v * 1.15 + 0.04) for v in base)
+        spots.append(
+            f'<visual name="afla_fluo_{fig.strength}_{i}"><pose>{x} {y} {z - r * 0.55} 0 0 0</pose>'
+            f'<geometry><sphere><radius>{r}</radius></sphere></geometry>'
+            f'<material><ambient>{c[0]*.6} {c[1]*.6} {c[2]*.6} 1</ambient>'
+            f'<diffuse>{c[0]} {c[1]} {c[2]} 1</diffuse><emissive>0 0 0 1</emissive></material></visual>')
+    for i in range(fig.sugar):
+        # Sugar crystals: bright under white light, no fluorescence - a
+        # classic false positive for colour-only sorting.
+        x, y, z = surface_point(0.7)
+        r = rng.uniform(0.0025, 0.0040)
+        spots.append(
+            f'<visual name="sugar_{i}"><pose>{x} {y} {z - r * 0.5} 0 0 0</pose>'
+            f'<geometry><sphere><radius>{r}</radius></sphere></geometry>'
+            f'<material><ambient>0.6 0.6 0.58 1</ambient><diffuse>0.92 0.92 0.88 1</diffuse>'
+            f'</material></visual>')
+
+    return f"""<?xml version="1.0"?>
+<sdf version="1.9"><model name="{fig.name}">
+  <link name="body">
+    <inertial><mass>{mass}</mass><inertia><ixx>{ixx}</ixx><iyy>{ixx}</iyy><izz>{izz}</izz>
+      <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+    <collision name="col"><geometry><cylinder><radius>{radius}</radius><length>{2 * rz}</length></cylinder></geometry>
+      <surface><friction><ode><mu>0.9</mu><mu2>0.9</mu2></ode></friction>
+      <bounce><restitution_coefficient>0.05</restitution_coefficient></bounce></surface></collision>
+    {body}
+    {''.join(spots)}
+  </link>
+</model></sdf>"""
+
+
+class WorldManager:
+    def __init__(self, args) -> None:
+        self.args = args
+        self.rng = random.Random(args.seed)
+        self.world = args.world
+        self.node = Node()
+        self.figs: dict[str, Fig] = {}
+        self.lock = threading.Lock()
+        self.spawned = 0
+        self.uv = 0.0
+        self.t0 = time.monotonic()
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        self.out = Path(args.results) / f"run-{stamp}"
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.stats_pub = self.node.advertise("/afla/sim/stats", StringMsg)
+        # material_color is a topic in Gazebo Harmonic (UserCommands system)
+        self._mc_pub = self.node.advertise(f"/world/{self.world}/material_color", MaterialColor)
+        self.node.subscribe(Pose_V, f"/world/{self.world}/dynamic_pose/info", self._on_poses)
+        self.node.subscribe(Double, "/afla/sim/uv", self._on_uv)
+        self.plan = self._make_plan()
+
+    # --- optics -----------------------------------------------------------
+    def _on_uv(self, msg) -> None:
+        self.uv = max(0.0, min(1.0, msg.data))
+        self.apply_fluorescence()
+
+    def apply_fluorescence(self) -> None:
+        for strength, k in STRENGTHS.items():
+            for i in range(MAX_SPOTS):
+                m = MaterialColor()
+                m.entity.name = f"afla_fluo_{strength}_{i}"
+                m.entity.type = Entity.VISUAL
+                m.entity_match = MaterialColor.ALL
+                e = self.uv * k
+                m.emissive.r, m.emissive.g, m.emissive.b, m.emissive.a = (*[c * e for c in BGY], 1.0)
+                self._mc_pub.publish(m)
+
+    # --- feeder -----------------------------------------------------------
+    def _make_plan(self) -> list[Fig]:
+        """All figs are generated up front, so a seed always gives the same batch."""
+        a = self.args
+        n_inf = round(a.figs * a.infected)
+        infected = [True] * n_inf + [False] * (a.figs - n_inf)
+        self.rng.shuffle(infected)
+        plan = []
+        for idx, inf in enumerate(infected):
+            fig = Fig(name=f"fig_{idx + 1:04d}", infected=inf)
+            if inf:
+                fig.strength = self.rng.choices(list(STRENGTHS), weights=[0.25, 0.4, 0.35])[0]
+                fig.spots = self.rng.randint(1, MAX_SPOTS)
+                fig.hidden = self.rng.random() < a.hidden
+            elif self.rng.random() < a.sugar:
+                fig.sugar = self.rng.randint(1, 2)
+            fig.sdf = fig_sdf(fig, self.rng)
+            fig.y0 = self.rng.uniform(-0.008, 0.008)
+            fig.yaw = self.rng.uniform(-math.pi, math.pi)
+            plan.append(fig)
+        return plan
+
+    def spawn_next(self) -> None:
+        fig = self.plan[self.spawned]
+        fig.t_spawn = time.monotonic() - self.t0
+        req = EntityFactory()
+        req.sdf = fig.sdf
+        req.pose.position.x = SPAWN_X
+        req.pose.position.y = fig.y0
+        req.pose.position.z = SPAWN_Z
+        req.pose.orientation.z, req.pose.orientation.w = math.sin(fig.yaw / 2), math.cos(fig.yaw / 2)
+        ok, rep = self.node.request(f"/world/{self.world}/create", req, EntityFactory, Boolean, 2000)
+        if not (ok and rep.data):
+            print(f"[world] spawn of {fig.name} failed, retrying", flush=True)
+            return
+        with self.lock:
+            self.figs[fig.name] = fig
+        self.spawned += 1
+        kind = (f"INFECTED ({fig.strength}, {fig.spots} spot{', underside' if fig.hidden else ''})"
+                if fig.infected else '')
+        kind = kind or (
+            f"clean + {fig.sugar} sugar spot" if fig.sugar else "clean")
+        print(f"[world] spawned {fig.name}: {kind}", flush=True)
+        self.apply_fluorescence()  # new spots start with the current UV state
+
+    # --- judge ------------------------------------------------------------
+    def _on_poses(self, msg) -> None:
+        now = time.monotonic()
+        with self.lock:
+            for p in msg.pose:
+                fig = self.figs.get(p.name)
+                if fig is None or fig.outcome:
+                    continue
+                fig.pos = (p.position.x, p.position.y, p.position.z)
+                x, y, z = fig.pos
+                where = ""
+                if z < BIN_TOP_Z and y > CLEAN_BIN_Y:
+                    where = "clean_bin"
+                elif z < BIN_TOP_Z and y < SUSPECT_BIN_Y:
+                    where = "suspect_bin"
+                elif z < -0.05 or abs(x) > 0.5 or abs(y) > 0.3:
+                    where = "lost"
+                if where != fig._where:
+                    fig._where, fig._since = where, now
+                elif where and now - fig._since >= SETTLE_S:
+                    fig.outcome, fig.t_done = where, now - self.t0
+
+    def finished(self) -> list[Fig]:
+        with self.lock:
+            return [f for f in self.figs.values() if f.outcome]
+
+    def remove(self, fig: Fig) -> None:
+        e = Entity()
+        e.name, e.type = fig.name, Entity.MODEL
+        self.node.request(f"/world/{self.world}/remove", e, Entity, Boolean, 1000)
+
+    # --- results ----------------------------------------------------------
+    def summary(self) -> dict:
+        done = self.finished()
+        tp = sum(f.infected and f.outcome == "suspect_bin" for f in done)
+        fn = sum(f.infected and f.outcome == "clean_bin" for f in done)
+        fp = sum(not f.infected and f.outcome == "suspect_bin" for f in done)
+        tn = sum(not f.infected and f.outcome == "clean_bin" for f in done)
+        lost = sum(f.outcome == "lost" for f in done)
+        sugar = [f for f in done if f.sugar]
+        hidden = [f for f in done if f.hidden]
+        visible_inf = [f for f in done if f.infected and not f.hidden and f.outcome != "lost"]
+        by_strength = {}
+        for s in STRENGTHS:
+            grp = [f for f in done if f.infected and f.strength == s and f.outcome != "lost"]
+            if grp:
+                by_strength[s] = round(sum(f.outcome == "suspect_bin" for f in grp) / len(grp), 3)
+        elapsed = (max((f.t_done for f in done), default=0) - min(
+            (f.t_spawn for f in self.figs.values()), default=0)) or 1
+        return {
+            "figs_spawned": self.spawned,
+            "figs_sorted": len(done),
+            "infected_caught": tp, "infected_missed": fn,
+            "clean_rejected": fp, "clean_passed": tn, "lost": lost,
+            "recall": round(tp / (tp + fn), 3) if tp + fn else None,
+            "false_reject_rate": round(fp / (fp + tn), 3) if fp + tn else None,
+            "recall_visible_spots": round(sum(f.outcome == "suspect_bin" for f in visible_inf)
+                                          / len(visible_inf), 3) if visible_inf else None,
+            "underside_only_caught": f"{sum(f.outcome == 'suspect_bin' for f in hidden)}/{len(hidden)}",
+            "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_bin' for f in sugar)}/{len(sugar)}",
+            "recall_by_strength": by_strength,
+            "throughput_figs_per_min": round(len(done) / elapsed * 60, 1),
+            "targets": {"recall": ">= 0.90", "false_reject_rate": "< 0.05"},
+            "seed": self.args.seed,
+            "label": self.args.label,
+        }
+
+    def write_results(self) -> dict:
+        s = self.summary()
+        with open(self.out / "figs.csv", "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["name", "infected", "strength", "spots", "underside", "sugar", "outcome",
+                        "t_spawn_s", "t_done_s"])
+            for f in sorted(self.figs.values(), key=lambda f: f.name):
+                w.writerow([f.name, int(f.infected), f.strength, f.spots, int(f.hidden), f.sugar, f.outcome,
+                            round(f.t_spawn, 2), round(f.t_done, 2)])
+        (self.out / "summary.json").write_text(json.dumps(s, indent=2))
+        return s
+
+    # --- main loop --------------------------------------------------------
+    def run(self) -> int:
+        print(f"[world] feeding {self.args.figs} figs ({sum(f.infected for f in self.plan)} infected), "
+              f"results -> {self.out}", flush=True)
+        stop = threading.Event()
+        signal.signal(signal.SIGINT, lambda *_: stop.set())
+        signal.signal(signal.SIGTERM, lambda *_: stop.set())
+        time.sleep(1.0)
+        last_spawn, removed, last_stats = 0.0, set(), 0.0
+        idle_since = time.monotonic()
+        while not stop.is_set():
+            now = time.monotonic()
+            active = [f for f in self.figs.values() if not f.outcome]
+            seen = [f for f in active if f.pos != (0.0, 0.0, 0.0)]
+            if (self.spawned < self.args.figs and now - last_spawn > 1.0
+                    and len(active) < self.args.queue
+                    and len(seen) == len(active)        # every fig reported a pose
+                    and all(f.pos[0] > SPAWN_CLEAR_X for f in seen)):
+                self.spawn_next()
+                last_spawn = now
+            for f in self.finished():
+                if f.name not in removed:
+                    removed.add(f.name)
+                    ok = "OK " if (f.outcome == "suspect_bin") == f.infected else "ERR"
+                    print(f"[world] {ok} {f.name} infected={int(f.infected)} -> {f.outcome}", flush=True)
+                    if not self.args.keep:
+                        threading.Timer(2.0, self.remove, args=(f,)).start()
+            if active:
+                idle_since = now
+            if now - last_stats > 2.0:
+                last_stats = now
+                m = StringMsg()
+                m.data = json.dumps(self.summary())
+                self.stats_pub.publish(m)
+            if len(self.finished()) >= self.args.figs:
+                break
+            if self.spawned >= self.args.figs and now - idle_since > 30:
+                break
+            time.sleep(0.05)
+        s = self.write_results()
+        print("[world] SUMMARY " + json.dumps(s), flush=True)
+        return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--world", default="afla")
+    ap.add_argument("--figs", type=int, default=30, help="number of figs to feed")
+    ap.add_argument("--infected", type=float, default=0.3, help="share of fluorescent figs")
+    ap.add_argument("--sugar", type=float, default=0.25, help="share of clean figs with sugar spots")
+    ap.add_argument("--hidden", type=float, default=0.1,
+                    help="share of infected figs whose spots are only on the underside")
+    ap.add_argument("--queue", type=int, default=3, help="max figs on the belt at once")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--keep", action="store_true", help="do not delete sorted figs")
+    ap.add_argument("--label", default="", help="free text stored in summary.json")
+    ap.add_argument("--results", default=str(Path(__file__).resolve().parents[1] / "results"))
+    return WorldManager(ap.parse_args()).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
