@@ -24,7 +24,10 @@ if ! docker image inspect "${IMAGE}" >/dev/null 2>&1; then
   docker build --build-arg BASE_IMAGE="${AFLA_BASE_IMAGE:-ubuntu:24.04}" -t "${IMAGE}" "${ROOT}/sim/docker"
 fi
 
-ARGS=(--rm --name afla-sim --network host -v "${ROOT}:/afla" -w /afla
+# Own bridge network (not --network host): Gazebo's process discovery uses
+# multicast, which must keep working when the host is offline. Only the
+# panel port is published.
+ARGS=(--rm --name afla-sim -p "${AFLA_WEB_PORT:-7000}:${AFLA_WEB_PORT:-7000}" -v "${ROOT}:/afla" -w /afla
       -e HOME=/tmp -u "$(id -u):$(id -g)")
 [[ -t 0 ]] && ARGS+=(-it)
 # Forward app settings (AFLA_SAVE_RAW=1, AFLA_DETECTOR=yolo, ...) into the container.
