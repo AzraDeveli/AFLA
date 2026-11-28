@@ -74,3 +74,23 @@ def test_ambient_subtraction_is_linear():
     ambient = np.full((1, 1, 3), 137, np.uint8)
     out = int(subtract_ambient(total, ambient)[0, 0, 0])
     assert 145 <= out <= 156
+
+
+def test_fig_hanging_over_tray_edge_keeps_its_spot():
+    # Fig pushed against the rim: half of it lies outside the tray outline,
+    # and so does its fluorescent spot. It must still count as suspicious.
+    import cv2
+    import numpy as np
+    from afla.imaging import CaptureSet
+    from afla.protocol import Phase
+    h, w = 240, 320
+    white = np.zeros((h, w, 3), np.uint8)
+    white[20:200, 40:280] = (180, 185, 190)                     # tray, ends at y=200
+    white[200:215, 40:280] = (90, 92, 95)                       # grey rim
+    cv2.ellipse(white, (160, 200), (45, 35), 0, 0, 360, (40, 70, 110), -1)  # fig over the edge
+    dark = np.zeros_like(white)
+    uv = np.zeros_like(white)
+    cv2.circle(uv, (165, 222), 5, (40, 255, 200), -1)            # spot outside the tray outline
+    cs = CaptureSet(1)
+    cs.frames = {Phase.DARK: dark, Phase.WHITE: white, Phase.UV: uv}
+    assert decide(ClassicalDetector().detect(cs)).verdict == Verdict.SUSPICIOUS

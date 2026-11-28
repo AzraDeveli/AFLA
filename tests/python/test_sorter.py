@@ -70,6 +70,7 @@ def test_clean_cycle(tmp_path):
     rec = store.figs()[0]
     assert rec["verdict"] == "CLEAN" and rec["image"]
     assert (tmp_path / "m" / rec["image"]).exists()
+    assert (tmp_path / "m" / ("thumb_" + rec["image"])).exists()
     assert (tmp_path / "m" / "live.jpg").exists()
 
 

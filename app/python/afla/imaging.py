@@ -55,11 +55,22 @@ def to_linear(img: np.ndarray) -> np.ndarray:
     return _TO_LINEAR[img]
 
 
-def to_srgb(lin: np.ndarray) -> np.ndarray:
-    """float32 linear light -> uint8 sRGB."""
-    lin = np.clip(lin, 0.0, 1.0)
+_LIN_STEPS = 4096  # 12-bit linear -> 8-bit sRGB is lossless in practice
+
+
+def _linear_to_srgb_lut() -> np.ndarray:
+    lin = np.arange(_LIN_STEPS, dtype=np.float64) / (_LIN_STEPS - 1)
     c = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
     return (c * 255.0 + 0.5).astype(np.uint8)
+
+
+_TO_SRGB = _linear_to_srgb_lut()
+
+
+def to_srgb(lin: np.ndarray) -> np.ndarray:
+    """float32 linear light -> uint8 sRGB (table lookup: no pow() per pixel)."""
+    idx = np.clip(lin * (_LIN_STEPS - 1) + 0.5, 0, _LIN_STEPS - 1).astype(np.uint16)
+    return _TO_SRGB[idx]
 
 
 def subtract_ambient(frame: np.ndarray, dark: np.ndarray, linear: bool = True) -> np.ndarray:

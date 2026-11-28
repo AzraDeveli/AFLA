@@ -26,7 +26,7 @@ class ClassicalDetector(Detector):
     def __init__(self, ambient_subtraction: bool = True,
                  fig_min_area: int = 900, fluo_min_area: int = 12,
                  tray_min_ratio: float = 0.92, tray_max_ratio: float = 1.10,
-                 fig_max_ratio: float = 0.90,
+                 fig_max_ratio: float = 0.90, tray_margin: float = 0.08,
                  fig_min_value: int = 40, saturation: int = 235,
                  fluo_min_value: int = 70, fluo_hue: tuple[int, int] = (28, 95),
                  fluo_min_sat: int = 60) -> None:
@@ -34,6 +34,7 @@ class ClassicalDetector(Detector):
         self.fig_min_area = fig_min_area
         self.tray_min_ratio = tray_min_ratio
         self.tray_max_ratio = tray_max_ratio
+        self.tray_margin = tray_margin
         self.fig_max_ratio = fig_max_ratio
         self.fig_min_value = fig_min_value
         self.saturation = saturation
@@ -67,6 +68,10 @@ class ClassicalDetector(Detector):
                                        cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         hull = np.zeros(lit.shape[:2], np.uint8)
         cv2.fillPoly(hull, [cv2.convexHull(max(contours, key=cv2.contourArea))], 255)
+        # Figs pushed against the rim hang over the tray outline; search a
+        # margin around it too (rims and belts are neutral or dark, not brown).
+        m = max(3, int(self.tray_margin * lit.shape[1]))
+        hull = cv2.dilate(hull, np.ones((2 * m + 1, 2 * m + 1), np.uint8))
         fig = (ratio < self.fig_max_ratio) & valid
         mask = cv2.bitwise_and(hull, fig.astype(np.uint8) * 255)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
