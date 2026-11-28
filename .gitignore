@@ -1,0 +1,20 @@
+# build
+build/
+build-*/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# runtime data
+app/data/
+app/assets/media/
+sim/results/
+*.db
+
+# models are distributed separately (see docs/model.md)
+app/models/*.onnx
+
+# editors
+.vscode/
+.idea/
+*.swp
