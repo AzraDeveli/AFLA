@@ -166,10 +166,12 @@ class Sorter:
         """Panel / audit image: white frame | fluorescence, with boxes."""
         fluo = fluorescence_image(cs, self.cfg.ambient_subtraction)
         fluo_vis = cv2.convertScaleAbs(fluo, alpha=2.5)
-        text = f"#{cs.seq} {d.verdict.name}"
-        left = annotate(cs.white, [x for x in d.detections if x.label == "fig"], text)
+        left = annotate(cs.white, [x for x in d.detections if x.label == "fig"], f"#{cs.seq}")
         right = annotate(fluo_vis, d.detections)
         panel = np.hstack([left, right])
+        # verdict bar on top (green = clean, BGY yellow-green = suspicious)
+        bar = (60, 140, 50) if d.verdict == P.Verdict.CLEAN else (42, 240, 184)
+        cv2.rectangle(panel, (0, 0), (panel.shape[1] - 1, 5), bar, -1)
         ok, jpg = cv2.imencode(".jpg", panel, [cv2.IMWRITE_JPEG_QUALITY, 80])
         if not ok:
             return ""
@@ -177,6 +179,10 @@ class Sorter:
         self.latest_info = {"seq": cs.seq, "verdict": d.verdict.name, "reason": d.reason}
         name = f"fig_{self.store.batch_id}_{cs.seq:06d}.jpg"
         Path(self.cfg.media_dir, name).write_bytes(self.latest_jpeg)
+        # small thumbnail for the record table (the panel image is ~40 kB)
+        thumb = cv2.resize(panel, (192, 72), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(str(Path(self.cfg.media_dir, "thumb_" + name)), thumb,
+                    [cv2.IMWRITE_JPEG_QUALITY, 75])
         tmp = Path(self.cfg.media_dir, "live.jpg.tmp")
         tmp.write_bytes(self.latest_jpeg)
         tmp.replace(Path(self.cfg.media_dir, "live.jpg"))  # atomic for readers
@@ -193,6 +199,7 @@ class Sorter:
         files = sorted(Path(self.cfg.media_dir).glob("fig_*.jpg"), key=lambda p: p.stat().st_mtime)
         for p in files[:-self.cfg.keep_images] if len(files) > self.cfg.keep_images else []:
             p.unlink(missing_ok=True)
+            p.with_name("thumb_" + p.name).unlink(missing_ok=True)
 
     def _heartbeat(self) -> None:
         while True:

@@ -281,7 +281,11 @@ function renderStatus(s) {
     : `<li><span style="color:var(--ink-2)">olay yok</span></li>`;
 }
 
+let lastRowsKey = "";
 function renderRows(rows, batches) {
+  const key = (rows[0]?.id ?? "") + ":" + rows.length + ":" + (batches[0]?.id ?? "");
+  if (key === lastRowsKey) return;  // nothing new: keep the DOM (and images) as is
+  lastRowsKey = key;
   const cur = batches[0];
   $("batchName").textContent = cur ? `${cur.name} · #${cur.id}` : "";
   $("rows").innerHTML = rows.map((r) => {
@@ -292,7 +296,7 @@ function renderRows(rows, batches) {
       <td>${r.fluo_regions || 0}${r.max_fluo_conf ? ` · ${(+r.max_fluo_conf).toFixed(2)}` : ""}</td>
       <td>${r.decision_ms ? Math.round(r.decision_ms) : "–"}</td>
       <td>${r.cycle_ms ? Math.round(r.cycle_ms) : "–"}</td>
-      <td>${r.image ? `<img loading="lazy" src="/media/${esc(r.image)}" data-full="/media/${esc(r.image)}" alt="">` : ""}</td></tr>`;
+      <td>${r.image ? `<img src="/media/thumb_${esc(r.image)}" data-full="/media/${esc(r.image)}" alt="">` : ""}</td></tr>`;
   }).join("");
 }
 $("rows").addEventListener("click", (e) => {
