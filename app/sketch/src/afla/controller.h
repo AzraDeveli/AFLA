@@ -1,6 +1,7 @@
 // AFLA firmware core - sort cycle state machine.
 //
-//   Idle --Start--> Feeding --fig on tray--> Settling --> [Illuminating ->
+//   Idle --Start--> Feeding --fig on tray--> Settling (belt overrun, then
+//   belt stop and settle) --> [Illuminating ->
 //   AwaitFrame] x {Dark, White, Uv} --> AwaitVerdict --> Sorting -->
 //   Returning --> Feeding (or Idle after Stop)
 //
@@ -85,6 +86,7 @@ class Controller {
   uint32_t state_since_ = 0;
   uint32_t seq_ = 0;
   bool run_ = false;
+  bool belt_overrun_ = false;  // belt still pushing the fig onto the tray
 
   // capture
   uint8_t phase_retries_ = 0;

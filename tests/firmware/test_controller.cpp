@@ -105,6 +105,36 @@ TEST(happy_path_clean) {
   CHECK(r.hal.belt);
 }
 
+TEST(belt_overruns_then_stops_before_capture) {
+  Rig r;
+  r.ctrl.command(Command::Start);
+  r.run(50);
+  r.hal.fig = true;
+  r.run(2);
+  CHECK(r.ctrl.state() == State::Settling);
+  CHECK(r.hal.belt);  // still pushing the fig onto the tray
+  r.run(r.cfg.feed_overrun_ms);
+  CHECK(!r.hal.belt);
+  CHECK(r.ctrl.state() == State::Settling);
+  CHECK(r.runUntilCapture());
+  CHECK(!r.hal.belt);  // never capture with a moving belt
+}
+
+TEST(lid_open_during_overrun_stops_belt) {
+  Rig r;
+  r.ctrl.command(Command::Start);
+  r.hal.fig = true;
+  r.run(5);
+  CHECK(r.hal.belt);
+  r.hal.lid = false;
+  r.run(1);
+  CHECK(!r.hal.belt);
+  r.hal.lid = true;
+  r.ctrl.command(Command::Reset);
+  r.run(r.cfg.feed_overrun_ms + 10);
+  CHECK(!r.hal.belt);  // overrun must not resume after a fault
+}
+
 TEST(suspicious_goes_to_suspect_bin) {
   Rig r;
   r.ctrl.command(Command::Start);

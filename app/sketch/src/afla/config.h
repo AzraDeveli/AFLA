@@ -12,6 +12,9 @@ struct Config {
   // --- feeding ----------------------------------------------------------
   // Give up (go Idle, report FeedEmpty) if no fig reaches the tray.
   uint32_t feed_timeout_ms = 10000;
+  // Belt keeps running this long after the IR sensor sees the fig, so a fig
+  // that is still leaning on the belt end is pushed completely onto the tray.
+  uint32_t feed_overrun_ms = 200;
   // Belt stopped -> fig stops rolling on the tray.
   uint32_t settle_ms = 250;
 

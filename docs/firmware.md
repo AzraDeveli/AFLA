@@ -31,7 +31,7 @@ mantıkla birebir aynıdır; yalnızca `Hal` uygulaması değişir.
 stateDiagram-v2
     [*] --> Idle
     Idle --> Feeding: Start
-    Feeding --> Settling: IR: incir tablada
+    Feeding --> Settling: IR: incir tablada (bant 200 ms daha döner)
     Feeding --> Idle: feed_timeout / Stop / Linux kayıp
     Settling --> Illuminating: settle_ms (faz = Dark)
     Illuminating --> AwaitFrame: light_settle_ms → afla_capture
@@ -72,14 +72,23 @@ geçilir (diyagramda sadeleştirmek için çizilmedi).
 
 | Adım | Süre |
 |------|------|
+| Bant ek sürüşü (`feed_overrun_ms`) | 200 ms |
 | Durulma (`settle_ms`) | 250 ms |
 | 3 faz × (ışık oturması 80 ms + kare alma ~30 ms) | ~330 ms |
 | Model çıkarımı (Linux) | ~150 ms (hedef) |
 | Eğme + düzelme (`sort_hold_ms + return_ms`) | 850 ms |
-| **Toplam (besleme hariç)** | **~1,6 s** |
+| **Toplam (besleme hariç)** | **~1,8 s** |
 
 `tests/firmware` içindeki `cycle_time_under_budget` testi bu bütçeyi ölçer
-(şu an 1584 ms, hedef < 2 s).
+(şu an ~1,8 s, hedef < 2 s).
+
+### Neden bant ek sürüşü?
+
+IR sensör inciri, incir bant ucundan tablaya düşerken görür. Bant o anda
+durursa incir bant köşesine yaslanmış kalabilir (simülasyonda tam olarak bu
+gözlendi). Bant 200 ms daha dönerek inciri tamamen tablaya iter. Arkadaki
+incir en az 9 cm geride olduğundan (0,06 m/s × 0,2 s = 1,2 cm) tablaya ikinci
+incir düşmez.
 
 ### Neden `light_settle_ms = 80`?
 

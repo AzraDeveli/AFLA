@@ -45,6 +45,7 @@ void Controller::setUv(bool on) {
 }
 
 void Controller::allOff() {
+  belt_overrun_ = false;
   setUv(false);
   hal_.setUv(0);  // unconditional: also covers emergencyStop() from an ISR
   hal_.setWhite(0);
@@ -246,7 +247,7 @@ void Controller::tick() {
     case State::Feeding:
       if (hostLost()) break;
       if (hal_.figOnTray()) {
-        hal_.setBelt(false);
+        belt_overrun_ = true;  // belt stops after feed_overrun_ms
         ++seq_;
         verdict_received_ = false;
         verdict_ = Verdict::None;
@@ -260,7 +261,13 @@ void Controller::tick() {
       break;
 
     case State::Settling:
-      if (elapsed(state_since_, cfg_.settle_ms)) {
+      if (belt_overrun_) {
+        if (elapsed(state_since_, cfg_.feed_overrun_ms)) {
+          hal_.setBelt(false);
+          belt_overrun_ = false;
+          state_since_ = now_;  // settle time starts when the belt stops
+        }
+      } else if (elapsed(state_since_, cfg_.settle_ms)) {
         phase_retries_ = 0;
         beginPhase(Phase::Dark);
       }
