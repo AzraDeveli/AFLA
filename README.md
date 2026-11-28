@@ -45,6 +45,15 @@ sequenceDiagram
     MCU->>MCU: tabla eğilir, incir kutuya düşer
 ```
 
+![Karanlık, beyaz ve UV kareleri](docs/images/capture_phases.png)
+
+*Aynı incirin üç ışık fazı ve ortam ışığı çıkarılmış floresans görüntüsü
+(Gazebo simülasyonundan, kameranın önündeki sarı filtre dahil). Karanlık
+karedeki sarımsı leke kabine sızan ortam ışığıdır; doğrusal ışıkta yapılan
+UV − karanlık farkında tamamen kaybolur. Şeker lekeleri beyaz ışıkta parlar
+ama floresans vermez, enfekte incirdeki lekeler ise UV altında
+yeşilimsi-sarı yanar.*
+
 UNO Q'nun iki işlemcisi iş bölümü yapar:
 
 | | STM32U585 (MCU) | Qualcomm QRB2210 (Linux) |
