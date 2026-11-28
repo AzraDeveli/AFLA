@@ -1,9 +1,10 @@
 """Colour-threshold detector (no training needed).
 
-fig          : white-light frame. The tray is the largest bright region;
-               figs are the dark blobs inside the tray's outline. This does
-               not depend on colour, so it survives the yellow lens filter
-               (which turns the light-grey tray saturated yellow).
+fig          : white - dark frame (only the white LEDs' light, ambient leak
+               removed). The tray is the largest bright region; figs are the
+               compact dark blobs inside the tray's outline. This does not
+               depend on colour, so it survives the yellow lens filter (which
+               turns the light-grey tray saturated yellow).
 fluorescence : ambient-subtracted UV frame, bright yellow-green pixels.
 
 Real BGY fluorescence of aflatoxin-producing moulds peaks around 490-510 nm;
@@ -32,7 +33,8 @@ class ClassicalDetector(Detector):
         self.fluo_min_sat = fluo_min_sat
 
     def detect(self, cs: CaptureSet) -> list[Detection]:
-        return self.detect_figs(cs.white) + self.detect_fluorescence(
+        lit = cv2.subtract(cs.white, cs.dark) if self.ambient_subtraction else cs.white
+        return self.detect_figs(lit) + self.detect_fluorescence(
             fluorescence_image(cs, self.ambient_subtraction))
 
     def detect_figs(self, white: np.ndarray) -> list[Detection]:
@@ -50,7 +52,10 @@ class ClassicalDetector(Detector):
         mask = cv2.bitwise_and(hull, cv2.bitwise_not(tray))
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-        return self._blobs(mask, "fig", self.fig_min_area)
+        # figs are compact: drop long thin strips (tray edges, gaps, rails)
+        return [d for d in self._blobs(mask, "fig", self.fig_min_area)
+                if max(d.box[2] - d.box[0], d.box[3] - d.box[1])
+                <= 2.5 * min(d.box[2] - d.box[0], d.box[3] - d.box[1])]
 
     def detect_fluorescence(self, fluo: np.ndarray) -> list[Detection]:
         hsv = cv2.cvtColor(fluo, cv2.COLOR_BGR2HSV)

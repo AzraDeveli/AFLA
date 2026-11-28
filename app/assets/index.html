@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AFLA · Ayıklama Paneli</title>
+<link rel="icon" type="image/svg+xml" href="afla-mark.svg">
 <style>
   /* AFLA operator panel. Works offline: system fonts only, no libraries. */
   :root {
@@ -31,8 +32,9 @@
   html, body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 var(--sans); }
   .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; }
 
-  header { display: flex; align-items: baseline; gap: 18px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
-  .brand { font: 700 26px/1 var(--mono); letter-spacing: .14em; }
+  header { display: flex; align-items: center; gap: 18px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+  .brand { font: 700 26px/1 var(--mono); letter-spacing: .14em; display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 40px; height: 40px; margin: -8px 0 -6px -4px; }
   .brand small { font: 500 11px var(--mono); letter-spacing: .08em; color: var(--ink-2); margin-left: 8px; }
   .meta { margin-left: auto; font: 12px var(--mono); color: var(--ink-2); display: flex; gap: 16px; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); margin-right: 6px; vertical-align: 1px; }
@@ -116,7 +118,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="brand">AFLA<small>kuru incir ön ayıklama</small></div>
+    <div class="brand"><img src="afla-mark.svg" alt="">AFLA<small>kuru incir ön ayıklama</small></div>
     <div class="meta">
       <span><i class="dot" id="linkDot"></i><span id="linkText">bağlanıyor</span></span>
       <span id="platform">–</span>

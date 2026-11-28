@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 120 120"
+   width="120"
+   height="120"
+   version="1.1"
+   id="svg8"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3">
+    <radialGradient
+       id="glow"
+       cx="0.5"
+       cy="0.5"
+       r="0.5">
+      <stop
+         offset="0"
+         stop-color="#d4ff4a"
+         stop-opacity="0.95"
+         id="stop1" />
+      <stop
+         offset="0.35"
+         stop-color="#b8f02a"
+         stop-opacity="0.5"
+         id="stop2" />
+      <stop
+         offset="1"
+         stop-color="#b8f02a"
+         stop-opacity="0"
+         id="stop3" />
+    </radialGradient>
+  </defs>
+  <!-- UV scan line -->
+  <rect
+     x="2"
+     y="66"
+     width="116"
+     height="3"
+     rx="1.5"
+     fill="#6c3bd1"
+     id="rect3" />
+  <!-- dried fig: squat, wide shoulders, short neck, curled stem -->
+  <path
+     d="M59.5 33 C59 28 60.5 24 64 21.5"
+     fill="none"
+     stroke="#4a2e16"
+     stroke-width="5"
+     stroke-linecap="round"
+     id="path3" />
+  <path
+     d="M60 31 C53 31 50 37 46 42 C30 46 17 57 17 74 C17 95 36 106 60 106 C84 106 103 95 103 74 C103 57 90 46 74 42 C70 37 67 31 60 31 Z"
+     fill="#6b4423"
+     id="path4" />
+  <!-- short wrinkles near the neck and the fig's eye (ostiole) underneath -->
+  <path
+     d="M49 47 C52 52 53 57 52 62"
+     fill="none"
+     stroke="#86552c"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     id="path5" />
+  <path
+     d="M70 46 C68 51 67 56 68 60"
+     fill="none"
+     stroke="#86552c"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     id="path6" />
+  <path
+     d="M33 66 C37 70 39 75 39 80"
+     fill="none"
+     stroke="#86552c"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     id="path7" />
+  <ellipse
+     cx="60"
+     cy="103.2"
+     rx="5"
+     ry="2.2"
+     fill="#3a2311"
+     id="ellipse7" />
+  <!-- fluorescence -->
+  <circle
+     cx="73"
+     cy="80"
+     r="19"
+     fill="url(#glow)"
+     id="circle7" />
+  <circle
+     cx="73"
+     cy="80"
+     r="6.5"
+     fill="#d8ff5c"
+     id="circle8" />
+</svg>
