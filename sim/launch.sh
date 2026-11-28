@@ -71,7 +71,7 @@ RUN_DIR="${ROOT}/sim/results/${RUN_ID}"
 mkdir -p "${RUN_DIR}/media"
 
 echo "[launch] starting AFLA app (panel: http://localhost:7000)"
-AFLA_PLATFORM=sim AFLA_AUTOSTART="${AUTOSTART}" AFLA_DETECTOR="${DETECTOR}" \
+AFLA_PLATFORM=sim AFLA_AUTOSTART="${AUTOSTART}" AFLA_DETECTOR="${AFLA_DETECTOR:-${DETECTOR}}" \
 AFLA_AMBIENT_SUBTRACTION="${AMBIENT}" \
 AFLA_DATA_DIR="${ROOT}/sim/results/app_data" \
 AFLA_MEDIA_DIR="${RUN_DIR}/media" AFLA_BATCH_NAME="${RUN_ID}" \

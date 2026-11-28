@@ -12,6 +12,8 @@
 #   AFLA_SIM_IMAGE   image tag            (default afla-sim:harmonic)
 #   AFLA_BASE_IMAGE  base for first build (default ubuntu:24.04)
 #   AFLA_GPU         0 to run without --gpus all (software rendering)
+#   AFLA_*           any other AFLA_ setting is passed to the app, e.g.
+#                    AFLA_SAVE_RAW=1 sim/run.sh   (keep raw frames for training)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,6 +27,11 @@ fi
 ARGS=(--rm --name afla-sim --network host -v "${ROOT}:/afla" -w /afla
       -e HOME=/tmp -u "$(id -u):$(id -g)")
 [[ -t 0 ]] && ARGS+=(-it)
+# Forward app settings (AFLA_SAVE_RAW=1, AFLA_DETECTOR=yolo, ...) into the container.
+while IFS='=' read -r name _; do
+  [[ "${name}" == AFLA_* && "${name}" != AFLA_SIM_IMAGE && "${name}" != AFLA_BASE_IMAGE && "${name}" != AFLA_GPU ]] \
+    && ARGS+=(-e "${name}")
+done < <(env)
 if [[ "${AFLA_GPU:-1}" == 1 ]] && docker info 2>/dev/null | grep -q nvidia; then
   ARGS+=(--gpus all -e NVIDIA_DRIVER_CAPABILITIES=all)
 fi
