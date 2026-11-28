@@ -31,8 +31,9 @@ struct GzHalConfig {
   bool wall_clock = false;
   double belt_speed = 0.06;          // m/s (40 rpm motor, 14 mm roller)
   double servo_deg_per_s = 350.0;    // MG996R at 6 V: 0.17 s / 60 deg
-  double ir_threshold_m = 0.123;     // range below this = object on tray
-  double white_intensity = 0.7;      // Gazebo light intensity at duty 255
+  double ir_threshold_m = 0.126;     // range below this = object on tray (tray at 0.131)
+  double white_intensity = 0.45;     // Gazebo light intensity at duty 255 (tray ~130: leaves
+                                     // headroom so white + ambient never saturates)
   double uv_intensity = 1.0;
 };
 
