@@ -66,17 +66,23 @@ echo "[launch] starting MCU simulator"
 "${BUILD}/mcu_sim/afla_mcu_sim" --world afla --port 5555 >"${LOGS}/mcu.log" 2>&1 &
 PIDS+=($!)
 
+RUN_ID="run-$(date +%Y%m%d-%H%M%S)"
+RUN_DIR="${ROOT}/sim/results/${RUN_ID}"
+mkdir -p "${RUN_DIR}/media"
+
 echo "[launch] starting AFLA app (panel: http://localhost:7000)"
 AFLA_PLATFORM=sim AFLA_AUTOSTART="${AUTOSTART}" AFLA_DETECTOR="${DETECTOR}" \
 AFLA_AMBIENT_SUBTRACTION="${AMBIENT}" \
 AFLA_DATA_DIR="${ROOT}/sim/results/app_data" \
+AFLA_MEDIA_DIR="${RUN_DIR}/media" AFLA_BATCH_NAME="${RUN_ID}" \
   python3 "${ROOT}/app/python/main.py" >"${LOGS}/app.log" 2>&1 &
 PIDS+=($!)
 
 LABEL="ambient_subtraction=${AMBIENT} detector=${DETECTOR}"
 echo "[launch] feeding ${FIGS} figs (infected ${INFECTED}, seed ${SEED})"
 python3 "${ROOT}/sim/tools/world_manager.py" --figs "${FIGS}" --infected "${INFECTED}" --hidden "${HIDDEN}" \
-  --seed "${SEED}" --label "${LABEL}" 2>&1 | tee "${LOGS}/world.log"
+  --seed "${SEED}" --label "${LABEL}" --out "${RUN_DIR}" 2>&1 | tee "${LOGS}/world.log"
+cp "${LOGS}"/*.log "${RUN_DIR}/" 2>/dev/null || true
 
 if [[ "${KEEP}" == 1 ]]; then
   echo "[launch] run finished, keeping everything up (Ctrl+C to stop)"
