@@ -94,3 +94,16 @@ def test_fig_hanging_over_tray_edge_keeps_its_spot():
     cs = CaptureSet(1)
     cs.frames = {Phase.DARK: dark, Phase.WHITE: white, Phase.UV: uv}
     assert decide(ClassicalDetector().detect(cs)).verdict == Verdict.SUSPICIOUS
+
+
+def test_only_the_fig_on_the_tray_is_judged():
+    # A fig already in the bin at the image edge has a fluorescent spot; the
+    # clean fig in the centre (on the tray) must still be CLEAN.
+    tray_fig = Detection("fig", 0.9, (130, 90, 190, 150))
+    bin_fig = Detection("fig", 0.9, (0, 80, 40, 140))
+    bin_spot = Detection("fluorescence", 0.9, (10, 100, 18, 108))
+    d = decide([tray_fig, bin_fig, bin_spot], image_center=(160, 120))
+    assert d.verdict == Verdict.CLEAN and d.figs == 1
+    # ...and the spot counts when it is on the centre fig
+    centre_spot = Detection("fluorescence", 0.9, (150, 110, 158, 118))
+    assert decide([tray_fig, bin_fig, centre_spot], image_center=(160, 120)).verdict == Verdict.SUSPICIOUS

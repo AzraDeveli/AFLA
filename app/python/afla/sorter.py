@@ -131,7 +131,9 @@ class Sorter:
             self._save_raw(cs)
         t0 = time.monotonic()
         detections = self.detector.detect(cs)
-        d: Decision = decide(detections, self.cfg.fluo_inside_ratio, self.cfg.reject_if_no_fig)
+        h, w = cs.white.shape[:2]
+        d: Decision = decide(detections, self.cfg.fluo_inside_ratio, self.cfg.reject_if_no_fig,
+                             image_center=(w / 2, h / 2))
         self.bridge.notify(P.RPC_VERDICT, cs.seq, int(d.verdict))
         dt = (time.monotonic() - t0) * 1000
         log.info("seq %d -> %s (%s, %d fluo, %.0f ms)", cs.seq, d.verdict.name, d.reason,

@@ -1,7 +1,10 @@
 """Turn detections into a sort decision.
 
-A fig is suspicious when at least one fluorescent region lies (mostly) inside
-its box. When no fig is found at all although the MCU saw one on the tray,
+Exactly one fig is on the tray at a time (the MCU feeds them one by one) and
+the camera is centred over the tray, so only the fig closest to the image
+centre is judged. Figs already lying in the bins at the edge of the picture
+are ignored. That fig is suspicious when at least one fluorescent region
+lies (mostly) inside its box. When no fig is found at all although the MCU saw one on the tray,
 the fig is rejected (fail-safe) - a missed detection must never become a
 "clean" fig.
 """
@@ -31,9 +34,18 @@ def _inside_ratio(inner: Detection, outer: Detection) -> float:
     return (w * h) / inner.area if inner.area > 0 else 0.0
 
 
+def _center(d: Detection) -> tuple[float, float]:
+    x1, y1, x2, y2 = d.box
+    return (x1 + x2) / 2, (y1 + y2) / 2
+
+
 def decide(detections: list[Detection], inside_ratio: float = 0.5,
-           reject_if_no_fig: bool = True) -> Decision:
+           reject_if_no_fig: bool = True,
+           image_center: tuple[float, float] | None = None) -> Decision:
     figs = [d for d in detections if d.label == "fig"]
+    if len(figs) > 1 and image_center is not None:
+        cx, cy = image_center
+        figs = [min(figs, key=lambda d: (_center(d)[0] - cx) ** 2 + (_center(d)[1] - cy) ** 2)]
     fluo = [d for d in detections if d.label == "fluorescence"]
     if not figs:
         if reject_if_no_fig:
