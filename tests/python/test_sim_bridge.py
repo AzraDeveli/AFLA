@@ -15,6 +15,9 @@ def fake_mcu(port_holder, received):
     srv.listen(1)
     port_holder.append(srv.getsockname()[1])
     conn, _ = srv.accept()
+    # Like the real Bridge, a notification that arrives before the handler is
+    # provided is dropped - give the test time to call provide() first.
+    time.sleep(0.3)
     f = conn.makefile("rw", encoding="utf-8")
     f.write(json.dumps({"type": "notify", "method": "afla_capture", "params": [1, 0]}) + "\n")
     f.flush()
