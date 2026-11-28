@@ -48,8 +48,14 @@ işi kuyruğa koyar. Kamera ve model işini bir worker yapar, cevapları
 
 ## Karar kuralı
 
-1. `UV − Dark`: ortam ışığı ve kabin sızıntısı çıkar, geriye floresans kalır.
-2. Dedektör `fig` ve `fluorescence` kutuları döndürür.
+1. `UV − Dark` (ve incir tespiti için `White − Dark`): ortam ışığı ve kabin
+   sızıntısı çıkar, geriye floresans kalır. Fark, kameranın sRGB gama
+   kodlaması çözülerek **doğrusal ışıkta** alınır; ışık doğrusal toplanır,
+   piksel değerleri toplanmaz.
+2. Dedektör `fig` ve `fluorescence` kutuları döndürür. Tablada her seferinde
+   tek incir olduğundan, ve kamera tablanın üstüne ortalandığından, yalnızca
+   görüntü merkezine en yakın incir değerlendirilir. Kenarda görünen,
+   kutulara önceden düşmüş incirler hesaba katılmaz.
 3. Bir floresans kutusunun en az %50'si (`fluo_inside_ratio`) bir incir
    kutusunun içindeyse incir **şüpheli**.
 4. IR sensör incir gördüğü halde model incir bulamazsa incir **şüpheli**
