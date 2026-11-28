@@ -12,8 +12,9 @@ def main() -> None:
     on, off = (json.load(open(p)) for p in sys.argv[1:3])
     rows = [
         ("Yakalama oranı (recall), hedef ≥ %90", pct(on["recall"]), pct(off["recall"])),
-        ("Görünür lekeli enfekteler", pct(on.get("recall_visible_spots")), pct(off.get("recall_visible_spots"))),
-        ("Yalnızca alt yüzde lekeli enfekteler", on.get("underside_only_caught", "–"), off.get("underside_only_caught", "–")),
+        ("Lekesi muayenede kameraya bakan enfekteler", pct(on.get("recall_spots_seen")), pct(off.get("recall_spots_seen"))),
+        ("Lekesi kameradan görünmeyen enfekteler (alt yüz / ters düşen)", on.get("spots_not_facing_camera_caught", "–"), off.get("spots_not_facing_camera_caught", "–")),
+        ("Tablaya ters düşen incir", on.get("figs_upside_down", "–"), off.get("figs_upside_down", "–")),
         ("Yanlış ret oranı, hedef < %5", pct(on["false_reject_rate"]), pct(off["false_reject_rate"])),
         ("Şeker lekeli temiz incirlerden reddedilen", on["sugar_figs_rejected"], off["sugar_figs_rejected"]),
         ("Kutu dışına düşen", on["lost"], off["lost"]),

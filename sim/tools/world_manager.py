@@ -63,10 +63,18 @@ class Fig:
     y0: float = 0.0
     yaw: float = 0.0
     t_spawn: float = 0.0
+    upside_down: bool = False    # lay upside down on the tray while inspected
     outcome: str = ""            # "clean_bin", "suspect_bin", "lost"
     t_done: float = 0.0
     pos: tuple = (0.0, 0.0, 0.0)
     _since: float = field(default=0.0, repr=False)
+    _tray_samples: int = field(default=0, repr=False)
+    _tray_flipped: int = field(default=0, repr=False)
+
+    @property
+    def spots_seen(self) -> bool:
+        """Were the fluorescent spots facing the camera during inspection?"""
+        return self.infected and (self.hidden == self.upside_down)
     _where: str = field(default="", repr=False)
 
 
@@ -227,6 +235,13 @@ class WorldManager:
                     continue
                 fig.pos = (p.position.x, p.position.y, p.position.z)
                 x, y, z = fig.pos
+                if abs(x) < 0.04 and abs(y) < 0.04 and z < 0.09:
+                    # on the (level) tray: which face points up?
+                    q = p.orientation
+                    up_z = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)  # body z-axis, world z part
+                    fig._tray_samples += 1
+                    fig._tray_flipped += up_z < 0
+                    fig.upside_down = fig._tray_flipped * 2 > fig._tray_samples
                 where = ""
                 if z < BIN_TOP_Z and y > CLEAN_BIN_Y:
                     where = "clean_bin"
@@ -257,8 +272,8 @@ class WorldManager:
         tn = sum(not f.infected and f.outcome == "clean_bin" for f in done)
         lost = sum(f.outcome == "lost" for f in done)
         sugar = [f for f in done if f.sugar]
-        hidden = [f for f in done if f.hidden]
-        visible_inf = [f for f in done if f.infected and not f.hidden and f.outcome != "lost"]
+        hidden = [f for f in done if f.infected and not f.spots_seen and f.outcome != "lost"]
+        visible_inf = [f for f in done if f.spots_seen and f.outcome != "lost"]
         by_strength = {}
         for s in STRENGTHS:
             grp = [f for f in done if f.infected and f.strength == s and f.outcome != "lost"]
@@ -273,9 +288,10 @@ class WorldManager:
             "clean_rejected": fp, "clean_passed": tn, "lost": lost,
             "recall": round(tp / (tp + fn), 3) if tp + fn else None,
             "false_reject_rate": round(fp / (fp + tn), 3) if fp + tn else None,
-            "recall_visible_spots": round(sum(f.outcome == "suspect_bin" for f in visible_inf)
+            "recall_spots_seen": round(sum(f.outcome == "suspect_bin" for f in visible_inf)
                                           / len(visible_inf), 3) if visible_inf else None,
-            "underside_only_caught": f"{sum(f.outcome == 'suspect_bin' for f in hidden)}/{len(hidden)}",
+            "spots_not_facing_camera_caught": f"{sum(f.outcome == 'suspect_bin' for f in hidden)}/{len(hidden)}",
+            "figs_upside_down": sum(f.upside_down for f in done),
             "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_bin' for f in sugar)}/{len(sugar)}",
             "recall_by_strength": by_strength,
             "throughput_figs_per_min": round(len(done) / elapsed * 60, 1),
@@ -288,10 +304,11 @@ class WorldManager:
         s = self.summary()
         with open(self.out / "figs.csv", "w", newline="") as fh:
             w = csv.writer(fh)
-            w.writerow(["name", "infected", "strength", "spots", "underside", "sugar", "outcome",
-                        "t_spawn_s", "t_done_s"])
+            w.writerow(["name", "infected", "strength", "spots", "underside", "upside_down",
+                        "spots_seen", "sugar", "outcome", "t_spawn_s", "t_done_s"])
             for f in sorted(self.figs.values(), key=lambda f: f.name):
-                w.writerow([f.name, int(f.infected), f.strength, f.spots, int(f.hidden), f.sugar, f.outcome,
+                w.writerow([f.name, int(f.infected), f.strength, f.spots, int(f.hidden),
+                            int(f.upside_down), int(f.spots_seen), f.sugar, f.outcome,
                             round(f.t_spawn, 2), round(f.t_done, 2)])
         (self.out / "summary.json").write_text(json.dumps(s, indent=2))
         return s
