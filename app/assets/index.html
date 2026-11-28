@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AFLA · Ayıklama Paneli</title>
+<link rel="icon" type="image/svg+xml" href="afla-mark.svg">
+<style>
+  /* AFLA operator panel. Works offline: system fonts only, no libraries. */
+  :root {
+    --paper: #f3efe6;
+    --panel: #fbf9f4;
+    --ink: #1d1b17;
+    --ink-2: #5d574c;
+    --rule: #d9d2c3;
+    --fig: #6b4423;
+    --clean: #2f6b3a;
+    --suspect: #b8f02a;       /* BGY fluorescence green-yellow */
+    --suspect-ink: #3d5200;
+    --fault: #c2361f;
+    --uv: #6c3bd1;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #12110f; --panel: #1b1a17; --ink: #ece7dc; --ink-2: #a39b8b;
+      --rule: #34312b; --fig: #c98d5a; --clean: #6fc27e; --suspect-ink: #d8ff6a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 var(--sans); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  header { display: flex; align-items: center; gap: 18px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+  .brand { font: 700 26px/1 var(--mono); letter-spacing: .14em; display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 40px; height: 40px; margin: -8px 0 -6px -4px; }
+  .brand small { font: 500 11px var(--mono); letter-spacing: .08em; color: var(--ink-2); margin-left: 8px; }
+  .meta { margin-left: auto; font: 12px var(--mono); color: var(--ink-2); display: flex; gap: 16px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); margin-right: 6px; vertical-align: 1px; }
+  .dot.on { background: var(--clean); }
+  .dot.off { background: var(--fault); }
+
+  /* state pipeline */
+  .pipeline { display: grid; grid-template-columns: repeat(8, 1fr); margin: 18px 0 6px; border: 1px solid var(--rule); background: var(--panel); }
+  .pipeline div { padding: 9px 6px 8px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); text-align: center; border-right: 1px solid var(--rule); position: relative; }
+  .pipeline div:last-child { border-right: 0; }
+  .pipeline div.active { color: var(--paper); background: var(--ink); }
+  .pipeline div.active.uv { background: var(--uv); }
+  .faultbar { display: none; margin: 8px 0 0; padding: 10px 14px; background: var(--fault); color: #fff; font: 600 13px var(--mono); letter-spacing: .04em; }
+  .faultbar.show { display: flex; align-items: center; gap: 14px; }
+  .faultbar button { margin-left: auto; background: #fff; color: var(--fault); border-color: #fff; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 20px; margin-top: 18px; }
+  section { background: var(--panel); border: 1px solid var(--rule); }
+  h2 { margin: 0; padding: 10px 14px; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 10px; }
+  h2 .right { margin-left: auto; font-weight: 400; letter-spacing: .04em; text-transform: none; }
+
+  /* live capture */
+  .live { position: relative; aspect-ratio: 8 / 3; background: #0b0a09; display: grid; place-items: center; }
+  .live img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .live .empty { color: #8a8273; font: 12px var(--mono); }
+  .live .labels { position: absolute; inset: auto 0 0 0; display: grid; grid-template-columns: 1fr 1fr; font: 10px var(--mono); letter-spacing: .1em; color: #cfc6b4; text-transform: uppercase; pointer-events: none; }
+  .live .labels span { padding: 6px 10px; }
+  .verdict { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--rule); font: 13px var(--mono); }
+  .chip { font: 700 11px var(--mono); letter-spacing: .1em; padding: 4px 8px; border: 1.5px solid currentColor; }
+  .chip.CLEAN { color: var(--clean); }
+  .chip.SUSPICIOUS { color: var(--suspect-ink); background: var(--suspect); border-color: var(--suspect); color: #2a3800; }
+  .chip.forced { background: transparent; color: var(--fault); border-color: var(--fault); }
+
+  /* counters */
+  .counters { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .counter { padding: 14px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .counter:nth-child(3n) { border-right: 0; }
+  .counter .k { font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+  .counter .v { font: 600 30px/1.15 var(--mono); font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .counter .v small { font-size: 13px; color: var(--ink-2); font-weight: 400; }
+  .counter.suspect .v { color: var(--suspect-ink); }
+  .ratebar { height: 6px; background: var(--rule); margin-top: 8px; }
+  .ratebar i { display: block; height: 100%; background: var(--suspect); width: 0; transition: width .4s; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; }
+  button { font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 9px 14px; background: transparent; color: var(--ink); border: 1.5px solid var(--ink); cursor: pointer; }
+  button:hover { background: var(--ink); color: var(--paper); }
+  button.primary { background: var(--ink); color: var(--paper); }
+  button.primary:hover { opacity: .85; }
+  button:disabled { opacity: .35; cursor: not-allowed; background: transparent; color: var(--ink); }
+  .batchrow { display: flex; gap: 8px; padding: 0 14px 14px; }
+  input { flex: 1; min-width: 0; font: 12px var(--mono); padding: 8px 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+
+  /* records */
+  table { width: 100%; border-collapse: collapse; font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 8px 14px; border-bottom: 1px solid var(--rule); }
+  td { padding: 7px 14px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td img { width: 72px; height: 27px; object-fit: cover; display: block; background: #000; cursor: zoom-in; }
+  .records { max-height: 420px; overflow: auto; }
+
+  .events { list-style: none; margin: 0; padding: 6px 0; max-height: 220px; overflow: auto; font: 12px var(--mono); }
+  .events li { padding: 4px 14px; display: flex; gap: 10px; }
+  .events time { color: var(--ink-2); }
+  .events .bad { color: var(--fault); }
+  .stack { display: grid; gap: 20px; align-content: start; }
+  .foot { margin-top: 22px; font: 11px var(--mono); color: var(--ink-2); display: flex; gap: 18px; flex-wrap: wrap; }
+
+  dialog { border: 0; padding: 0; background: #000; max-width: 96vw; }
+  dialog img { display: block; max-width: 96vw; max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.75); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .pipeline { grid-template-columns: repeat(4, 1fr); }
+    .pipeline div:nth-child(4) { border-right: 0; }
+    .pipeline div:nth-child(-n+4) { border-bottom: 1px solid var(--rule); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><img src="afla-mark.svg" alt="">AFLA<small>kuru incir ön ayıklama</small></div>
+    <div class="meta">
+      <span><i class="dot" id="linkDot"></i><span id="linkText">bağlanıyor</span></span>
+      <span id="platform">–</span>
+      <span id="detector">–</span>
+    </div>
+  </header>
+
+  <div class="pipeline" id="pipeline">
+    <div data-s="IDLE">Bekleme</div>
+    <div data-s="FEEDING">Besleme</div>
+    <div data-s="SETTLING">Durulma</div>
+    <div data-s="ILLUMINATING">Işık</div>
+    <div data-s="AWAIT_FRAME">Kare</div>
+    <div data-s="AWAIT_VERDICT">Karar</div>
+    <div data-s="SORTING">Ayırma</div>
+    <div data-s="RETURNING">Dönüş</div>
+  </div>
+  <div class="faultbar" id="faultbar">
+    <span>GÜVENLİK DURUŞU · <span id="faultText"></span></span>
+    <span style="font-weight:400" id="faultHint"></span>
+    <button onclick="cmd('reset')">Sıfırla</button>
+  </div>
+
+  <main>
+    <div class="stack">
+      <section>
+        <h2>Son görüntü <span class="right" id="liveSeq"></span></h2>
+        <div class="live">
+          <img id="live" alt="" hidden>
+          <span class="empty" id="liveEmpty">henüz incir görüntülenmedi</span>
+          <div class="labels"><span>beyaz ışık</span><span>UV − karanlık (floresans)</span></div>
+        </div>
+        <div class="verdict" id="verdict"><span class="chip" id="verdictChip">–</span><span id="verdictReason"></span></div>
+      </section>
+
+      <section>
+        <h2>Kayıtlar <span class="right" id="batchName"></span></h2>
+        <div class="records">
+          <table>
+            <thead><tr><th>#</th><th>Saat</th><th>Sonuç</th><th>Floresans</th><th>Karar ms</th><th>Döngü ms</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section>
+        <h2>Parti</h2>
+        <div class="counters">
+          <div class="counter"><div class="k">Toplam</div><div class="v" id="cTotal">0</div></div>
+          <div class="counter"><div class="k">Temiz</div><div class="v" id="cClean">0</div></div>
+          <div class="counter suspect"><div class="k">Şüpheli</div><div class="v" id="cSusp">0</div></div>
+          <div class="counter"><div class="k">Ret oranı</div><div class="v" id="cRate">0<small>%</small></div><div class="ratebar"><i id="rateBar"></i></div></div>
+          <div class="counter"><div class="k">Ort. döngü</div><div class="v" id="cCycle">–<small>ms</small></div></div>
+          <div class="counter"><div class="k">Zorunlu ret</div><div class="v" id="cForced">0</div></div>
+        </div>
+        <div class="controls">
+          <button class="primary" id="btnStart" onclick="cmd('start')">Başlat</button>
+          <button id="btnStop" onclick="cmd('stop')">Durdur</button>
+          <button onclick="downloadCsv()">CSV indir</button>
+        </div>
+        <div class="batchrow">
+          <input id="batchInput" placeholder="yeni parti adı (ör. tüccar-A-0412)">
+          <button onclick="newBatch()">Yeni parti</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Olaylar</h2>
+        <ul class="events" id="events"><li><span style="color:var(--ink-2)">olay yok</span></li></ul>
+      </section>
+    </div>
+  </main>
+
+  <div class="foot">
+    <span>AFLA laboratuvar analizinin yerini almaz; UV altında elle yapılan ön ayıklamayı otomatikleştirir.</span>
+    <span id="ambient"></span>
+  </div>
+</div>
+
+<dialog id="zoom" onclick="this.close()"><img id="zoomImg" alt=""></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const FAULT_HINT = {
+  LID_OPEN: "Kabin kapağını kapatın, ardından sıfırlayın.",
+  ESTOP: "Acil stop butonunu çevirerek bırakın, ardından sıfırlayın.",
+  TRAY_JAM: "Tablada kalan inciri kontrol edin.",
+};
+const REASON = {
+  fluorescence_on_fig: "incir üzerinde floresan bölge",
+  no_fluorescence: "floresans yok",
+  no_fig_detected: "incir tespit edilemedi → güvenli tarafta ret",
+  mcu_timeout_or_fault: "zaman aşımı / güvenlik → zorunlu ret",
+};
+let lastSeq = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status);
+  return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+}
+async function cmd(c) { await api(`/api/command?cmd=${c}`, { method: "POST" }); tick(); }
+async function newBatch() {
+  const name = $("batchInput").value.trim();
+  await api(`/api/batch?name=${encodeURIComponent(name)}`, { method: "POST" });
+  $("batchInput").value = ""; tick();
+}
+async function downloadCsv() {
+  let text = await api("/api/batch.csv");
+  if (typeof text !== "string") text = String(text);
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `afla_parti_${Date.now()}.csv` });
+  a.click(); URL.revokeObjectURL(url);
+}
+const hhmmss = (t) => new Date(t * 1000).toLocaleTimeString("tr-TR");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderStatus(s) {
+  const m = s.mcu || {};
+  $("linkDot").className = "dot " + (m.link ? "on" : "off");
+  $("linkText").textContent = m.link ? "MCU bağlı" : "MCU yanıt vermiyor";
+  $("platform").textContent = s.platform === "sim" ? "SİMÜLASYON" : "UNO Q";
+  $("detector").textContent = s.detector;
+  $("ambient").textContent = "ortam ışığı çıkarma: " + (s.ambient_subtraction ? "açık" : "kapalı");
+
+  document.querySelectorAll("#pipeline div").forEach((d) => {
+    const on = d.dataset.s === m.state;
+    d.classList.toggle("active", on);
+    d.classList.toggle("uv", on && m.state === "ILLUMINATING");
+  });
+  const fault = m.state === "FAULT";
+  $("faultbar").classList.toggle("show", fault);
+  if (fault) { $("faultText").textContent = m.fault; $("faultHint").textContent = FAULT_HINT[m.fault] || ""; }
+  $("btnStart").disabled = fault || m.running || !m.link;
+  $("btnStop").disabled = !m.running;
+
+  const b = s.batch;
+  $("cTotal").textContent = b.total; $("cClean").textContent = b.clean; $("cSusp").textContent = b.suspicious;
+  $("cForced").textContent = b.forced;
+  const rate = (b.reject_rate * 100);
+  $("cRate").innerHTML = `${rate.toFixed(1)}<small>%</small>`;
+  $("rateBar").style.width = Math.min(100, rate) + "%";
+  $("cCycle").innerHTML = `${b.avg_cycle_ms ? Math.round(b.avg_cycle_ms) : "–"}<small>ms</small>`;
+
+  if (s.latest && s.latest.seq !== undefined && s.latest.seq !== lastSeq) {
+    lastSeq = s.latest.seq;
+    const img = $("live");
+    img.src = `/media/live.jpg?seq=${lastSeq}&t=${Date.now()}`;
+    img.hidden = false; $("liveEmpty").hidden = true;
+    $("liveSeq").textContent = `incir #${lastSeq}`;
+    $("verdictChip").className = "chip " + s.latest.verdict;
+    $("verdictChip").textContent = s.latest.verdict === "CLEAN" ? "TEMİZ" : "ŞÜPHELİ";
+    $("verdictReason").textContent = REASON[s.latest.reason] || s.latest.reason;
+  }
+  const ev = s.events || [];
+  $("events").innerHTML = ev.length ? ev.map((e) =>
+    `<li><time>${hhmmss(e.t)}</time><span class="${/FAULT_RAISED|TIMEOUT|LOST|CAPPED/.test(e.text) ? "bad" : ""}">${esc(e.text)}</span></li>`).join("")
+    : `<li><span style="color:var(--ink-2)">olay yok</span></li>`;
+}
+
+let lastRowsKey = "";
+function renderRows(rows, batches) {
+  const key = (rows[0]?.id ?? "") + ":" + rows.length + ":" + (batches[0]?.id ?? "");
+  if (key === lastRowsKey) return;  // nothing new: keep the DOM (and images) as is
+  lastRowsKey = key;
+  const cur = batches[0];
+  $("batchName").textContent = cur ? `${cur.name} · #${cur.id}` : "";
+  $("rows").innerHTML = rows.map((r) => {
+    const forced = r.forced ? " forced" : "";
+    const label = r.verdict === "CLEAN" ? "TEMİZ" : (r.forced ? "ZORUNLU" : "ŞÜPHELİ");
+    return `<tr><td>${r.seq}</td><td>${hhmmss(r.ts)}</td>
+      <td><span class="chip ${esc(r.verdict)}${forced}">${label}</span></td>
+      <td>${r.fluo_regions || 0}${r.max_fluo_conf ? ` · ${(+r.max_fluo_conf).toFixed(2)}` : ""}</td>
+      <td>${r.decision_ms ? Math.round(r.decision_ms) : "–"}</td>
+      <td>${r.cycle_ms ? Math.round(r.cycle_ms) : "–"}</td>
+      <td>${r.image ? `<img src="/media/thumb_${esc(r.image)}" data-full="/media/${esc(r.image)}" alt="">` : ""}</td></tr>`;
+  }).join("");
+}
+$("rows").addEventListener("click", (e) => {
+  if (e.target.dataset.full) { $("zoomImg").src = e.target.dataset.full; $("zoom").showModal(); }
+});
+
+let rowsTick = 0;
+async function tick() {
+  try {
+    renderStatus(await api("/api/status"));
+    if (rowsTick++ % 2 === 0) {
+      const [rows, batches] = await Promise.all([api("/api/figs?limit=60"), api("/api/batches")]);
+      renderRows(rows, batches);
+    }
+  } catch (e) {
+    $("linkDot").className = "dot off"; $("linkText").textContent = "panel bağlantısı yok";
+  }
+}
+tick(); setInterval(tick, 700);
+</script>
+</body>
+</html>
