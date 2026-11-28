@@ -71,12 +71,16 @@ class Fig:
 
 
 def fig_sdf(fig: Fig, rng: random.Random) -> str:
+    # Dried figs are pressed flat: ~32-40 mm across, 12-15 mm thick.
     rx, ry = rng.uniform(0.016, 0.020), rng.uniform(0.014, 0.018)
-    rz = rng.uniform(0.0085, 0.0105)
-    radius = (rx + ry) / 2 - 0.001
+    rz = rng.uniform(0.006, 0.0075)
+    # Collision = the same flat ellipsoid as the visual. It only rests stably
+    # on its wide face, like a real pressed fig. (A cylinder rolled and stood
+    # on its rim like a wheel; a box could stand on one of its side faces.)
     mass = rng.uniform(0.012, 0.020)
-    ixx = mass * (3 * radius**2 + (2 * rz) ** 2) / 12
-    izz = mass * radius**2 / 2
+    ixx = mass * (ry**2 + rz**2) / 5
+    iyy = mass * (rx**2 + rz**2) / 5
+    izz = mass * (rx**2 + ry**2) / 5
     # dried fig skin: golden brown, varying
     base = (rng.uniform(0.42, 0.58), rng.uniform(0.26, 0.36), rng.uniform(0.10, 0.16))
     body = (f'<visual name="skin"><geometry><ellipsoid><radii>{rx} {ry} {rz}</radii></ellipsoid>'
@@ -120,9 +124,9 @@ def fig_sdf(fig: Fig, rng: random.Random) -> str:
     return f"""<?xml version="1.0"?>
 <sdf version="1.9"><model name="{fig.name}">
   <link name="body">
-    <inertial><mass>{mass}</mass><inertia><ixx>{ixx}</ixx><iyy>{ixx}</iyy><izz>{izz}</izz>
+    <inertial><mass>{mass}</mass><inertia><ixx>{ixx}</ixx><iyy>{iyy}</iyy><izz>{izz}</izz>
       <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
-    <collision name="col"><geometry><cylinder><radius>{radius}</radius><length>{2 * rz}</length></cylinder></geometry>
+    <collision name="col"><geometry><ellipsoid><radii>{rx} {ry} {rz}</radii></ellipsoid></geometry>
       <surface><friction><ode><mu>0.9</mu><mu2>0.9</mu2></ode></friction>
       <bounce><restitution_coefficient>0.05</restitution_coefficient></bounce></surface></collision>
     {body}
