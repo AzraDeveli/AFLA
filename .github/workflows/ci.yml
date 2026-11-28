@@ -15,3 +15,15 @@ jobs:
           cmake -S tests/firmware -B build/fw
           cmake --build build/fw -j
           ctest --test-dir build/fw --output-on-failure
+
+  python-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install numpy opencv-python-headless PyYAML pytest
+      - name: Run Linux app tests
+        run: python -m pytest -q tests/python
