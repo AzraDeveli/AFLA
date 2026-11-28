@@ -1,0 +1,68 @@
+"""Colour-threshold detector (no training needed).
+
+fig          : white-light frame, pixels darker / more saturated than the
+               light tray, large connected blobs.
+fluorescence : ambient-subtracted UV frame, bright yellow-green pixels.
+
+Real BGY fluorescence of aflatoxin-producing moulds peaks around 490-510 nm;
+behind the yellow filter it shows up as bright green-yellow (OpenCV hue
+~30-90 on the 0-180 scale).
+"""
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from ..imaging import CaptureSet, fluorescence_image
+from .base import Detection, Detector
+
+
+class ClassicalDetector(Detector):
+    def __init__(self, ambient_subtraction: bool = True,
+                 fig_min_area: int = 900, fluo_min_area: int = 12,
+                 fluo_min_value: int = 70, fluo_hue: tuple[int, int] = (28, 95),
+                 fluo_min_sat: int = 60) -> None:
+        self.ambient_subtraction = ambient_subtraction
+        self.fig_min_area = fig_min_area
+        self.fluo_min_area = fluo_min_area
+        self.fluo_min_value = fluo_min_value
+        self.fluo_hue = fluo_hue
+        self.fluo_min_sat = fluo_min_sat
+
+    def detect(self, cs: CaptureSet) -> list[Detection]:
+        return self.detect_figs(cs.white) + self.detect_fluorescence(
+            fluorescence_image(cs, self.ambient_subtraction))
+
+    def detect_figs(self, white: np.ndarray) -> list[Detection]:
+        hsv = cv2.cvtColor(white, cv2.COLOR_BGR2HSV)
+        # figs: brown/olive, clearly saturated, not as bright as the tray
+        mask = ((hsv[:, :, 1] > 70) & (hsv[:, :, 2] > 25) & (hsv[:, :, 2] < 235))
+        mask = mask.astype(np.uint8) * 255
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        return self._blobs(mask, "fig", self.fig_min_area)
+
+    def detect_fluorescence(self, fluo: np.ndarray) -> list[Detection]:
+        hsv = cv2.cvtColor(fluo, cv2.COLOR_BGR2HSV)
+        h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+        mask = ((h >= self.fluo_hue[0]) & (h <= self.fluo_hue[1]) &
+                (s >= self.fluo_min_sat) & (v >= self.fluo_min_value))
+        mask = mask.astype(np.uint8) * 255
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        return self._blobs(mask, "fluorescence", self.fluo_min_area, intensity=v)
+
+    @staticmethod
+    def _blobs(mask: np.ndarray, label: str, min_area: int,
+               intensity: np.ndarray | None = None) -> list[Detection]:
+        n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        out = []
+        for i in range(1, n):
+            x, y, w, h, area = stats[i]
+            if area < min_area:
+                continue
+            if intensity is not None:
+                conf = float(np.clip(intensity[y:y + h, x:x + w].max() / 255.0, 0, 1))
+            else:
+                conf = float(np.clip(area / (w * h), 0, 1))  # solidity proxy
+            out.append(Detection(label, conf, (float(x), float(y), float(x + w), float(y + h))))
+        return out
