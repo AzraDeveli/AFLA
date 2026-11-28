@@ -1,7 +1,9 @@
 """Colour-threshold detector (no training needed).
 
-fig          : white-light frame, pixels darker / more saturated than the
-               light tray, large connected blobs.
+fig          : white-light frame. The tray is the largest bright region;
+               figs are the dark blobs inside the tray's outline. This does
+               not depend on colour, so it survives the yellow lens filter
+               (which turns the light-grey tray saturated yellow).
 fluorescence : ambient-subtracted UV frame, bright yellow-green pixels.
 
 Real BGY fluorescence of aflatoxin-producing moulds peaks around 490-510 nm;
@@ -34,10 +36,18 @@ class ClassicalDetector(Detector):
             fluorescence_image(cs, self.ambient_subtraction))
 
     def detect_figs(self, white: np.ndarray) -> list[Detection]:
-        hsv = cv2.cvtColor(white, cv2.COLOR_BGR2HSV)
-        # figs: brown/olive, clearly saturated, not as bright as the tray
-        mask = ((hsv[:, :, 1] > 70) & (hsv[:, :, 2] > 25) & (hsv[:, :, 2] < 235))
-        mask = mask.astype(np.uint8) * 255
+        v = cv2.cvtColor(white, cv2.COLOR_BGR2HSV)[:, :, 2]
+        v = cv2.GaussianBlur(v, (5, 5), 0)
+        _, bright = cv2.threshold(v, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(bright, connectivity=8)
+        if n < 2:
+            return []
+        tray_id = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        tray = (labels == tray_id).astype(np.uint8) * 255
+        contours, _ = cv2.findContours(tray, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        hull = np.zeros_like(tray)
+        cv2.fillPoly(hull, [cv2.convexHull(max(contours, key=cv2.contourArea))], 255)
+        mask = cv2.bitwise_and(hull, cv2.bitwise_not(tray))
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
         return self._blobs(mask, "fig", self.fig_min_area)

@@ -37,11 +37,13 @@ def main() -> None:
     camera = open_camera(cfg, platform)
     detector = make_detector(cfg)
     store = RecordStore(cfg.data_dir, platform)
+    if cfg.batch_name:
+        store.new_batch(cfg.batch_name)
     sorter = Sorter(cfg, bridge, camera, detector, store)
     sorter.attach()
 
     api = PanelApi(sorter, store, platform, type(detector).__name__)
-    start_panel(api, str(APP_DIR / "assets"), cfg.web_port, platform)
+    start_panel(api, str(APP_DIR / "assets"), cfg.web_port, platform, cfg.media_dir)
 
     if os.environ.get("AFLA_AUTOSTART", "0") == "1":
         autostart(sorter)

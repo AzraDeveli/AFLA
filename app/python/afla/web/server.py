@@ -19,10 +19,10 @@ from .api import PanelApi
 log = logging.getLogger(__name__)
 
 
-def start_panel(api: PanelApi, assets_dir: str, port: int, platform: str):
+def start_panel(api: PanelApi, assets_dir: str, port: int, platform: str, media_dir: str):
     if platform == "unoq":
         return _start_webui(api, port)
-    return _start_stdlib(api, assets_dir, port)
+    return _start_stdlib(api, assets_dir, port, media_dir)
 
 
 # --- UNO Q: WebUI brick ------------------------------------------------------
@@ -43,8 +43,9 @@ def _start_webui(api: PanelApi, port: int):
 
 
 # --- simulation / desktop: stdlib server --------------------------------------
-def _start_stdlib(api: PanelApi, assets_dir: str, port: int):
+def _start_stdlib(api: PanelApi, assets_dir: str, port: int, media_dir: str):
     assets = Path(assets_dir).resolve()
+    media = Path(media_dir).resolve()
     routes_get = {
         "/api/status": api.status,
         "/api/figs": api.figs,
@@ -101,9 +102,13 @@ def _start_stdlib(api: PanelApi, assets_dir: str, port: int):
                 return self._json({"error": str(exc)}, 400)
 
         def _static(self, path: str):
+            root = assets
             rel = "index.html" if path in ("", "/") else path.lstrip("/")
-            target = (assets / rel).resolve()
-            if assets not in target.parents and target != assets / "index.html":
+            if rel.startswith("media/"):
+                # media_dir may live outside assets (e.g. per-run in simulation)
+                root, rel = media, rel[len("media/"):]
+            target = (root / rel).resolve()
+            if root not in target.parents:
                 return self._send(403, b"forbidden", "text/plain")
             if not target.is_file():
                 return self._send(404, b"not found", "text/plain")
