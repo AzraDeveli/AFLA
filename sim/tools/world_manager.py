@@ -93,7 +93,9 @@ def fig_sdf(fig: Fig, rng: random.Random) -> str:
 
     spots = []
     for i in range(fig.spots):
-        x, y, z = surface_point(0.65, bottom=fig.hidden)
+        # Underside spots stay near the centre so the body hides them from the
+        # camera above (spots near the rim would peek out of the silhouette).
+        x, y, z = surface_point(0.35 if fig.hidden else 0.65, bottom=fig.hidden)
         r = rng.uniform(0.0022, 0.0038)
         if fig.hidden:
             z += r * 1.1  # mirror the sink-in offset below for the underside
@@ -141,7 +143,7 @@ class WorldManager:
         self.uv = 0.0
         self.t0 = time.monotonic()
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        self.out = Path(args.results) / f"run-{stamp}"
+        self.out = Path(args.out) if args.out else Path(args.results) / f"run-{stamp}"
         self.out.mkdir(parents=True, exist_ok=True)
         self.stats_pub = self.node.advertise("/afla/sim/stats", StringMsg)
         # material_color is a topic in Gazebo Harmonic (UserCommands system)
@@ -347,6 +349,7 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="do not delete sorted figs")
     ap.add_argument("--label", default="", help="free text stored in summary.json")
     ap.add_argument("--results", default=str(Path(__file__).resolve().parents[1] / "results"))
+    ap.add_argument("--out", default="", help="exact output directory (overrides --results)")
     return WorldManager(ap.parse_args()).run()
 
 
