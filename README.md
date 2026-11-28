@@ -70,13 +70,23 @@ kapanır, incir güvenli tarafa (şüpheli kutusu) gider ve bant durur.
 **UNO Q:** `app/` klasörü bir Arduino App Lab uygulamasıdır; App Lab'de açıp
 çalıştırmak yeterlidir. Bkz. [docs/deploy-unoq.md](docs/deploy-unoq.md).
 
-**Simülasyon (donanımsız):** Gazebo simülasyonu `simulation` dalındadır,
-yalnızca Docker gerektirir:
+**Simülasyon (donanımsız):** yalnızca Docker gerekir.
 
 ```bash
 git clone -b simulation https://github.com/AzraDeveli/AFLA.git && cd AFLA
 sim/run.sh                 # 30 incir ayıklanır, panel: http://localhost:7000
+sim/run.sh --gui           # Gazebo arayüzüyle (önce hostta: xhost +local:)
+sim/evaluate.sh            # ortam ışığı çıkarma açık/kapalı karşılaştırması
 ```
+
+| | |
+|---|---|
+| ![Gazebo'da AFLA kabini](docs/images/sim_overview.png) | ![Gazebo arayüzü](docs/images/sim_gui.png) |
+
+*Gazebo Harmonic'te kabin: bant ve sıradaki incirler, kenarlı eğilen tabla,
+şüpheli (kırmızı) ve temiz (yeşil) kutular. MCU simülatörü karttaki firmware
+çekirdeğinin aynısını çalıştırır; Linux uygulaması karttaki kodun aynısıdır.
+Ayrıntılar ve metrikler: [docs/simulation.md](docs/simulation.md).*
 
 **Testler:**
 
@@ -94,6 +104,11 @@ app/                       Arduino App Lab uygulaması (karta giden her şey)
 ├── python/afla/           Linux: kamera, görüntü işleme, dedektör, karar, kayıt, panel API
 ├── assets/index.html      internetsiz web paneli
 └── models/                YOLO ONNX modeli (depoda değil, bkz. docs/model.md)
+sim/                       Gazebo simülasyonu (yalnızca simulation dalında)
+├── worlds/afla_cabin.sdf  kabin dünyası
+├── mcu_sim/               firmware çekirdeğini Gazebo'ya bağlayan MCU simülatörü
+├── tools/                 incir besleyici + floresans + hakem, anlık görüntü, rapor
+└── run.sh, evaluate.sh    tek komutla Docker içinde çalıştırma ve değerlendirme
 tests/                     firmware (C++) ve uygulama (pytest) testleri
 docs/                      mimari, protokol, donanım, model, kurulum, logo
 ```
@@ -111,6 +126,7 @@ Gazebo, Bridge ↔ TCP, USB kamera ↔ Gazebo kamerası) değişir.
 | [docs/hardware.md](docs/hardware.md) | Pin haritası, parçalar, besleme, UV güvenliği |
 | [docs/model.md](docs/model.md) | YOLO model biçimi ve girdisi |
 | [docs/deploy-unoq.md](docs/deploy-unoq.md) | Karta kurulum ve doğrulama listesi |
+| [docs/simulation.md](docs/simulation.md) | Gazebo simülasyonu, metrikler, değerlendirme |
 | [docs/brand/](docs/brand) | Logo dosyaları ve renkler |
 
 ## Dallar
