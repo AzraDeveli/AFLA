@@ -127,6 +127,8 @@ class Sorter:
             self._decide(self._current)
 
     def _decide(self, cs: CaptureSet) -> None:
+        if self.cfg.save_raw:
+            self._save_raw(cs)
         t0 = time.monotonic()
         detections = self.detector.detect(cs)
         d: Decision = decide(detections, self.cfg.fluo_inside_ratio, self.cfg.reject_if_no_fig)
@@ -180,6 +182,12 @@ class Sorter:
         tmp.replace(Path(self.cfg.media_dir, "live.jpg"))  # atomic for readers
         self._prune_media()
         return name
+
+    def _save_raw(self, cs: CaptureSet) -> None:
+        raw = Path(self.cfg.media_dir, "raw")
+        raw.mkdir(parents=True, exist_ok=True)
+        for phase, img in cs.frames.items():
+            cv2.imwrite(str(raw / f"b{self.store.batch_id}_s{cs.seq:06d}_{phase.name.lower()}.png"), img)
 
     def _prune_media(self) -> None:
         files = sorted(Path(self.cfg.media_dir).glob("fig_*.jpg"), key=lambda p: p.stat().st_mtime)

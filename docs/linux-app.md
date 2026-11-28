@@ -70,6 +70,7 @@ Tüm alanlar `afla/config.py` içinde. Ortam değişkeniyle değiştirilir:
 | `AFLA_WEB_PORT` | `7000` | |
 | `AFLA_MEDIA_DIR` | `app/assets/media` | İncir fotoğrafları (panelde `/media/...`) |
 | `AFLA_BATCH_NAME` | – | Verilirse açılışta bu adla yeni parti açılır |
+| `AFLA_SAVE_RAW` | `false` | Her incirin ham karanlık / beyaz / UV karelerini `media/raw/` altına PNG kaydeder (eğitim verisi, çevrimdışı ayar) |
 | `AFLA_CONFIG` | – | Bu alanları içeren YAML dosyası |
 
 ## Web paneli
