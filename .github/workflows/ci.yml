@@ -1,0 +1,17 @@
+name: CI
+
+on:
+  push:
+    branches: [main, simulation]
+  pull_request:
+
+jobs:
+  firmware-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run firmware core unit tests
+        run: |
+          cmake -S tests/firmware -B build/fw
+          cmake --build build/fw -j
+          ctest --test-dir build/fw --output-on-failure
