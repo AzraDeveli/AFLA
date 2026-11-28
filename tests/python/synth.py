@@ -17,6 +17,7 @@ def make_capture(seq=1, fluorescent=False, ambient=(0, 40, 60), sugar_spot=False
     leak = np.zeros((h, w, 3), np.uint8)
     leak[:, : w // 2] = ambient
     dark = cv2.add(np.zeros_like(tray), leak)
+    white = cv2.add(white, leak)  # the leak is present in every frame
     uv = dark.copy()
     uv = cv2.add(uv, np.full_like(uv, (12, 4, 8)))  # violet residue behind the filter
     if fluorescent:

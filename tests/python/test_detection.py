@@ -53,3 +53,13 @@ def test_fig_found_on_yellow_filtered_tray():
     assert len(figs) == 1
     x1, y1, x2, y2 = figs[0].box
     assert (x2 - x1) < 140 and (y2 - y1) < 120  # synthetic fig is 110 x 90 px
+
+
+def test_fig_box_not_split_by_ambient_leak():
+    # A strong leak lights half of the fig; the fig box must still cover it.
+    cs = make_capture(ambient=(20, 120, 120), fluorescent=True)
+    figs = [d for d in ClassicalDetector().detect(cs) if d.label == "fig"]
+    assert len(figs) == 1
+    x1, _, x2, _ = figs[0].box
+    assert x1 < 110 and x2 > 210  # synthetic fig spans x 105..215
+    assert decide(ClassicalDetector().detect(cs)).verdict == Verdict.SUSPICIOUS
