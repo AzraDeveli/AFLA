@@ -51,6 +51,7 @@ class Config:
     data_dir: str = str(APP_DIR / "data")
     media_dir: str = str(APP_DIR / "assets" / "media")
     keep_images: int = 2000         # newest N fig images are kept on disk
+    batch_name: str = ""            # if set, a new batch with this name is opened at start
     web_port: int = 7000
     heartbeat_s: float = 0.5
 

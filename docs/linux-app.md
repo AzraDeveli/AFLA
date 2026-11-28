@@ -68,6 +68,8 @@ Tüm alanlar `afla/config.py` içinde. Ortam değişkeniyle değiştirilir:
 | `AFLA_AMBIENT_SUBTRACTION` | `true` | Karşılaştırma deneyi için kapatılabilir |
 | `AFLA_USB_EXPOSURE` | `-1` | Gerçek kamerada sabit pozlama verin |
 | `AFLA_WEB_PORT` | `7000` | |
+| `AFLA_MEDIA_DIR` | `app/assets/media` | İncir fotoğrafları (panelde `/media/...`) |
+| `AFLA_BATCH_NAME` | – | Verilirse açılışta bu adla yeni parti açılır |
 | `AFLA_CONFIG` | – | Bu alanları içeren YAML dosyası |
 
 ## Web paneli
