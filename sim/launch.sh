@@ -58,7 +58,16 @@ gz topic -l | grep -q "^/afla/camera$" || { echo "[launch] Gazebo did not come u
 
 if [[ "${GUI}" == 1 ]]; then
   echo "[launch] starting Gazebo GUI"
-  gz sim -g >"${LOGS}/gazebo_gui.log" 2>&1 &
+  # The GUI window is drawn by the GPU that drives the screen. On hybrid
+  # laptops that is the integrated GPU, so use Mesa for the GUI only; the
+  # server keeps rendering the cameras on the NVIDIA GPU (EGL, headless).
+  if [[ "${AFLA_GUI_GL:-mesa}" == mesa && -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]]; then
+    __GLX_VENDOR_LIBRARY_NAME=mesa \
+    __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+      gz sim -g >"${LOGS}/gazebo_gui.log" 2>&1 &
+  else
+    gz sim -g >"${LOGS}/gazebo_gui.log" 2>&1 &
+  fi
   PIDS+=($!)
 fi
 
