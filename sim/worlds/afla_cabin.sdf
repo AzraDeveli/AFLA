@@ -1,0 +1,388 @@
+<?xml version="1.0"?>
+<!--
+  AFLA cabin - Gazebo Harmonic world.
+
+  Layout (metres, z up):
+    belt     : x -0.43 .. -0.045, top at z = 0.085 (1.6 cm above the tray),
+               moves figs towards +x
+    tray     : 8 x 8 cm plate centred at the origin, top z ~ 0.070,
+               hinge along x; servo 90 deg = level,
+               < 90 deg tilts towards +y (clean bin),
+               > 90 deg tilts towards -y (suspicious bin)
+    bins     : clean at y = +0.08, suspicious at y = -0.08 (inner walls under
+               the tray edges, y = +-0.035)
+    camera   : z = 0.28 looking down (topic /afla/camera)
+    IR       : gpu_lidar at z = 0.20 looking down at the tray (/afla/ir)
+    lights   : white_led and uv_led are switched by the MCU simulator through
+               /world/afla/light_config. ambient_leak is always on and
+               emulates stray light entering the cabin (removed by UV - dark).
+-->
+<sdf version="1.9">
+  <world name="afla">
+    <physics name="1ms" type="dart">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+
+    <!-- GUI layout (sim/run.sh with the gui option): 3D view from inside the
+         cabin plus a live view of the AFLA camera. The cabin is dark on
+         purpose; it lights up when the LEDs flash. -->
+    <gui fullscreen="0">
+      <plugin filename="MinimalScene" name="3D View">
+        <gz-gui>
+          <title>3D View</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="string" key="state">docked</property>
+        </gz-gui>
+        <engine>ogre2</engine>
+        <scene>scene</scene>
+        <background_color>0.12 0.12 0.13</background_color>
+        <camera_pose>0.21 -0.17 0.30 0 0.72 2.5</camera_pose>
+      </plugin>
+      <plugin filename="GzSceneManager" name="Scene Manager">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="InteractiveViewControl" name="Interactive view control">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="CameraTracking" name="Camera Tracking">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="MarkerManager" name="Marker manager">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="SelectEntities" name="Select Entities">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="VisualizationCapabilities" name="Visualization Capabilities">
+        <gz-gui><property key="resizable" type="bool">false</property><property key="width" type="double">5</property><property key="height" type="double">5</property><property key="state" type="string">floating</property><property key="showTitleBar" type="bool">false</property></gz-gui>
+      </plugin>
+      <plugin filename="WorldControl" name="World control">
+        <gz-gui>
+          <title>World control</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="bool" key="resizable">false</property>
+          <property type="double" key="height">72</property>
+          <property type="double" key="width">121</property>
+          <property type="double" key="z">1</property>
+          <property type="string" key="state">floating</property>
+          <anchors target="3D View"><line own="left" target="left"/><line own="bottom" target="bottom"/></anchors>
+        </gz-gui>
+        <play_pause>true</play_pause>
+        <step>true</step>
+        <start_paused>false</start_paused>
+      </plugin>
+      <plugin filename="WorldStats" name="World stats">
+        <gz-gui>
+          <title>World stats</title>
+          <property type="bool" key="showTitleBar">false</property>
+          <property type="bool" key="resizable">false</property>
+          <property type="double" key="height">110</property>
+          <property type="double" key="width">290</property>
+          <property type="double" key="z">1</property>
+          <property type="string" key="state">floating</property>
+          <anchors target="3D View"><line own="right" target="right"/><line own="bottom" target="bottom"/></anchors>
+        </gz-gui>
+        <sim_time>true</sim_time>
+        <real_time>true</real_time>
+        <real_time_factor>true</real_time_factor>
+      </plugin>
+      <!-- what the AFLA camera sees (behind no filter: raw sensor image) -->
+      <plugin filename="ImageDisplay" name="AFLA camera">
+        <gz-gui>
+          <title>AFLA kamera (/afla/camera)</title>
+          <property type="string" key="state">docked</property>
+        </gz-gui>
+        <topic>/afla/camera</topic>
+        <topic_picker>false</topic_picker>
+      </plugin>
+      <plugin filename="EntityTree" name="Entity tree">
+        <gz-gui><property type="string" key="state">docked_collapsed</property></gz-gui>
+      </plugin>
+    </gui>
+
+    <gravity>0 0 -9.81</gravity>
+    <scene>
+      <ambient>0.02 0.02 0.02 1</ambient>
+      <background>0.05 0.05 0.05 1</background>
+      <shadows>false</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <!-- ===================== lights ===================== -->
+    <light type="spot" name="white_led">
+      <pose>0 0.035 0.26 0 0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <diffuse>1 1 1 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation><range>1.0</range><constant>0.6</constant><linear>0.2</linear><quadratic>0.0</quadratic></attenuation>
+      <direction>0 -0.13 -1</direction>
+      <spot><inner_angle>0.5</inner_angle><outer_angle>0.9</outer_angle><falloff>1</falloff></spot>
+      <intensity>0</intensity>
+    </light>
+
+    <light type="spot" name="uv_led">
+      <pose>0 -0.035 0.26 0 0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <!-- the visible violet tail of a 365 nm LED -->
+      <diffuse>0.35 0.05 0.85 1</diffuse>
+      <specular>0 0 0 1</specular>
+      <attenuation><range>1.0</range><constant>0.6</constant><linear>0.2</linear><quadratic>0.0</quadratic></attenuation>
+      <direction>0 0.13 -1</direction>
+      <spot><inner_angle>0.5</inner_angle><outer_angle>0.9</outer_angle><falloff>1</falloff></spot>
+      <intensity>0</intensity>
+    </light>
+
+    <light type="spot" name="ambient_leak">
+      <pose>-0.16 0.12 0.18 0 0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <!-- greenish fluorescent-tube light through a gap in the cabin -->
+      <diffuse>0.75 1.0 0.25 1</diffuse>
+      <specular>0 0 0 1</specular>
+      <attenuation><range>1.0</range><constant>0.9</constant><linear>0.5</linear><quadratic>0.0</quadratic></attenuation>
+      <direction>0.8 -0.6 -0.9</direction>
+      <spot><inner_angle>0.15</inner_angle><outer_angle>0.4</outer_angle><falloff>1</falloff></spot>
+      <intensity>1.0</intensity>
+    </light>
+
+    <!-- ===================== cabin ===================== -->
+    <model name="cabin">
+      <static>true</static>
+      <link name="shell">
+        <collision name="floor_col">
+          <pose>0 0 -0.005 0 0 0</pose>
+          <geometry><box><size>0.7 0.5 0.01</size></box></geometry>
+        </collision>
+        <visual name="floor">
+          <pose>0 0 -0.005 0 0 0</pose>
+          <geometry><box><size>0.7 0.5 0.01</size></box></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.04 0.04 0.04 1</diffuse></material>
+        </visual>
+        <visual name="wall_back">
+          <pose>0 0.25 0.175 0 0 0</pose>
+          <geometry><box><size>0.7 0.01 0.35</size></box></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.04 0.04 0.04 1</diffuse></material>
+        </visual>
+        <visual name="wall_front">
+          <pose>0 -0.25 0.175 0 0 0</pose>
+          <geometry><box><size>0.7 0.01 0.35</size></box></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.04 0.04 0.04 1</diffuse></material>
+        </visual>
+        <visual name="wall_right">
+          <pose>0.35 0 0.175 0 0 0</pose>
+          <geometry><box><size>0.01 0.5 0.35</size></box></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.04 0.04 0.04 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== belt ===================== -->
+    <model name="conveyor">
+      <static>true</static>
+      <link name="belt">
+        <pose>-0.2375 0 0.075 0 0 0</pose>
+        <collision name="belt_col">
+          <geometry><box><size>0.385 0.06 0.02</size></box></geometry>
+          <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
+        </collision>
+        <visual name="belt_vis">
+          <geometry><box><size>0.385 0.06 0.02</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="rails">
+        <pose>-0.2375 0 0.095 0 0 0</pose>
+        <collision name="rail_l_col">
+          <pose>0 0.034 0 0 0 0</pose>
+          <geometry><box><size>0.385 0.008 0.03</size></box></geometry>
+          <surface><friction><ode><mu>0.1</mu><mu2>0.1</mu2></ode></friction></surface>
+        </collision>
+        <collision name="rail_r_col">
+          <pose>0 -0.034 0 0 0 0</pose>
+          <geometry><box><size>0.385 0.008 0.03</size></box></geometry>
+          <surface><friction><ode><mu>0.1</mu><mu2>0.1</mu2></ode></friction></surface>
+        </collision>
+        <visual name="rail_l">
+          <pose>0 0.034 0 0 0 0</pose>
+          <geometry><box><size>0.385 0.008 0.03</size></box></geometry>
+          <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+        <visual name="rail_r">
+          <pose>0 -0.034 0 0 0 0</pose>
+          <geometry><box><size>0.385 0.008 0.03</size></box></geometry>
+          <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="legs">
+        <visual name="leg">
+          <pose>-0.2375 0 0.0325 0 0 0</pose>
+          <geometry><box><size>0.3 0.04 0.065</size></box></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material>
+        </visual>
+      </link>
+      <!-- surface-velocity belt: /model/conveyor/link/belt/track_cmd_vel (m/s) -->
+      <plugin filename="gz-sim-track-controller-system" name="gz::sim::systems::TrackController">
+        <link>belt</link>
+        <odometry_publish_frequency>1</odometry_publish_frequency>
+      </plugin>
+    </model>
+
+    <!-- ===================== tilting tray ===================== -->
+    <model name="tray">
+      <pose>0 0 0.066 0 0 0</pose>
+      <link name="plate">
+        <inertial>
+          <mass>0.25</mass>
+          <inertia><ixx>0.00014</ixx><iyy>0.00014</iyy><izz>0.00027</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <collision name="plate_col">
+          <geometry><box><size>0.08 0.08 0.006</size></box></geometry>
+          <surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface>
+        </collision>
+        <visual name="plate_vis">
+          <geometry><box><size>0.08 0.08 0.006</size></box></geometry>
+          <!-- light grey food-grade plastic -->
+          <material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material>
+        </visual>
+        <collision name="stopper_col">
+          <pose>0.043 0 0.009 0 0 0</pose>
+          <geometry><box><size>0.006 0.08 0.012</size></box></geometry>
+          <surface><friction><ode><mu>0.1</mu><mu2>0.1</mu2></ode></friction></surface>
+        </collision>
+        <visual name="stopper_vis">
+          <pose>0.043 0 0.009 0 0 0</pose>
+          <geometry><box><size>0.006 0.08 0.012</size></box></geometry>
+          <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+      </link>
+      <joint name="hinge" type="revolute">
+        <parent>world</parent>
+        <child>plate</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit><lower>-1.0</lower><upper>1.0</upper><effort>2.5</effort><velocity>6.0</velocity></limit>
+          <dynamics><damping>0.01</damping></dynamics>
+        </axis>
+      </joint>
+      <!-- MG996R stand-in: /model/tray/joint/hinge/0/cmd_pos (rad) -->
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>hinge</joint_name>
+        <p_gain>4.0</p_gain>
+        <i_gain>0.0</i_gain>
+        <d_gain>0.15</d_gain>
+        <cmd_max>2.5</cmd_max>
+        <cmd_min>-2.5</cmd_min>
+      </plugin>
+    </model>
+
+    <model name="tray_stand">
+      <static>true</static>
+      <link name="post">
+        <visual name="post_vis">
+          <pose>0.06 0 0.03 0 0 0</pose>
+          <geometry><box><size>0.02 0.02 0.06</size></box></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== bins ===================== -->
+    <model name="bin_clean">
+      <static>true</static>
+      <pose>0 0.08 0 0 0 0</pose>
+      <link name="body">
+        <collision name="bottom"><pose>0 0 0.002 0 0 0</pose><geometry><box><size>0.11 0.09 0.004</size></box></geometry></collision>
+        <collision name="w1"><pose>0 0.045 0.02 0 0 0</pose><geometry><box><size>0.11 0.004 0.04</size></box></geometry></collision>
+        <collision name="w2"><pose>0 -0.045 0.012 0 0 0</pose><geometry><box><size>0.11 0.004 0.024</size></box></geometry></collision>
+        <collision name="w3"><pose>0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry></collision>
+        <collision name="w4"><pose>-0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry></collision>
+        <visual name="bottom_v"><pose>0 0 0.002 0 0 0</pose><geometry><box><size>0.11 0.09 0.004</size></box></geometry><material><ambient>0.08 0.25 0.1 1</ambient><diffuse>0.12 0.4 0.15 1</diffuse></material></visual>
+        <visual name="w1_v"><pose>0 0.045 0.02 0 0 0</pose><geometry><box><size>0.11 0.004 0.04</size></box></geometry><material><ambient>0.08 0.25 0.1 1</ambient><diffuse>0.12 0.4 0.15 1</diffuse></material></visual>
+        <visual name="w2_v"><pose>0 -0.045 0.012 0 0 0</pose><geometry><box><size>0.11 0.004 0.024</size></box></geometry><material><ambient>0.08 0.25 0.1 1</ambient><diffuse>0.12 0.4 0.15 1</diffuse></material></visual>
+        <visual name="w3_v"><pose>0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry><material><ambient>0.08 0.25 0.1 1</ambient><diffuse>0.12 0.4 0.15 1</diffuse></material></visual>
+        <visual name="w4_v"><pose>-0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry><material><ambient>0.08 0.25 0.1 1</ambient><diffuse>0.12 0.4 0.15 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bin_suspect">
+      <static>true</static>
+      <pose>0 -0.08 0 0 0 0</pose>
+      <link name="body">
+        <collision name="bottom"><pose>0 0 0.002 0 0 0</pose><geometry><box><size>0.11 0.09 0.004</size></box></geometry></collision>
+        <collision name="w1"><pose>0 -0.045 0.02 0 0 0</pose><geometry><box><size>0.11 0.004 0.04</size></box></geometry></collision>
+        <collision name="w2"><pose>0 0.045 0.012 0 0 0</pose><geometry><box><size>0.11 0.004 0.024</size></box></geometry></collision>
+        <collision name="w3"><pose>0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry></collision>
+        <collision name="w4"><pose>-0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry></collision>
+        <visual name="bottom_v"><pose>0 0 0.002 0 0 0</pose><geometry><box><size>0.11 0.09 0.004</size></box></geometry><material><ambient>0.3 0.06 0.04 1</ambient><diffuse>0.55 0.1 0.06 1</diffuse></material></visual>
+        <visual name="w1_v"><pose>0 -0.045 0.02 0 0 0</pose><geometry><box><size>0.11 0.004 0.04</size></box></geometry><material><ambient>0.3 0.06 0.04 1</ambient><diffuse>0.55 0.1 0.06 1</diffuse></material></visual>
+        <visual name="w2_v"><pose>0 0.045 0.012 0 0 0</pose><geometry><box><size>0.11 0.004 0.024</size></box></geometry><material><ambient>0.3 0.06 0.04 1</ambient><diffuse>0.55 0.1 0.06 1</diffuse></material></visual>
+        <visual name="w3_v"><pose>0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry><material><ambient>0.3 0.06 0.04 1</ambient><diffuse>0.55 0.1 0.06 1</diffuse></material></visual>
+        <visual name="w4_v"><pose>-0.055 0 0.02 0 0 0</pose><geometry><box><size>0.004 0.09 0.04</size></box></geometry><material><ambient>0.3 0.06 0.04 1</ambient><diffuse>0.55 0.1 0.06 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ===================== sensors ===================== -->
+    <model name="camera_rig">
+      <static>true</static>
+      <pose>0 0 0.28 0 1.5708 0</pose>
+      <link name="cam">
+        <sensor name="camera" type="camera">
+          <topic>afla/camera</topic>
+          <update_rate>30</update_rate>
+          <always_on>true</always_on>
+          <camera>
+            <horizontal_fov>0.62</horizontal_fov>
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+            <clip><near>0.02</near><far>2.0</far></clip>
+            <noise><type>gaussian</type><mean>0</mean><stddev>0.004</stddev></noise>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+
+    <model name="ir_sensor">
+      <static>true</static>
+      <pose>0 0 0.20 0 1.5708 0</pose>
+      <link name="ir">
+        <sensor name="ir" type="gpu_lidar">
+          <topic>afla/ir</topic>
+          <update_rate>100</update_rate>
+          <always_on>true</always_on>
+          <lidar>
+            <scan>
+              <horizontal><samples>7</samples><resolution>1</resolution><min_angle>-0.18</min_angle><max_angle>0.18</max_angle></horizontal>
+              <vertical><samples>7</samples><resolution>1</resolution><min_angle>-0.18</min_angle><max_angle>0.18</max_angle></vertical>
+            </scan>
+            <range><min>0.02</min><max>0.5</max><resolution>0.001</resolution></range>
+          </lidar>
+        </sensor>
+      </link>
+    </model>
+
+    <!-- Sim-only overview camera for screenshots / videos (/afla/sim/overview). -->
+    <model name="overview_rig">
+      <static>true</static>
+      <pose>0.20 -0.20 0.24 0 0.55 2.36</pose>
+      <link name="cam">
+        <sensor name="overview" type="camera">
+          <topic>afla/sim/overview</topic>
+          <update_rate>10</update_rate>
+          <always_on>true</always_on>
+          <camera>
+            <horizontal_fov>1.0</horizontal_fov>
+            <image><width>960</width><height>540</height><format>R8G8B8</format></image>
+            <clip><near>0.02</near><far>3.0</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+  </world>
+</sdf>
