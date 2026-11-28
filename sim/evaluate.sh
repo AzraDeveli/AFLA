@@ -12,9 +12,14 @@ RES="${ROOT}/sim/results"
 run() {
   local before after
   before=$(ls -d "${RES}"/run-* 2>/dev/null | sort | tail -1 || true)
-  "${ROOT}/sim/run.sh" --figs "${FIGS}" --seed "${SEED}" "$@" </dev/null >&2
-  after=$(ls -d "${RES}"/run-* | sort | tail -1)
-  [[ "${after}" != "${before}" ]] || { echo "no new run directory" >&2; exit 1; }
+  # The exit code of run.sh reflects the shutdown of the container, not the
+  # result; success is judged by the summary the world manager writes.
+  "${ROOT}/sim/run.sh" --figs "${FIGS}" --seed "${SEED}" "$@" </dev/null >&2 || true
+  after=$(ls -d "${RES}"/run-* 2>/dev/null | sort | tail -1 || true)
+  if [[ -z "${after}" || "${after}" == "${before}" || ! -f "${after}/summary.json" ]]; then
+    echo "run did not produce a summary, see ${RES}/logs" >&2
+    exit 1
+  fi
   echo "${after}"
 }
 
