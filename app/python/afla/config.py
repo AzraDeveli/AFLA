@@ -52,6 +52,9 @@ class Config:
     media_dir: str = str(APP_DIR / "assets" / "media")
     keep_images: int = 2000         # newest N fig images are kept on disk
     batch_name: str = ""            # if set, a new batch with this name is opened at start
+    # Save the raw dark / white / uv frames of every fig (PNG, lossless) to
+    # <media_dir>/raw/ - for building a training set and offline tuning.
+    save_raw: bool = False
     web_port: int = 7000
     heartbeat_s: float = 0.5
 
