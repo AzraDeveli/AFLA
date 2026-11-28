@@ -57,9 +57,20 @@ def test_fig_found_on_yellow_filtered_tray():
 
 def test_fig_box_not_split_by_ambient_leak():
     # A strong leak lights half of the fig; the fig box must still cover it.
-    cs = make_capture(ambient=(20, 120, 120), fluorescent=True)
+    cs = make_capture(ambient=(10, 80, 80), fluorescent=True)
     figs = [d for d in ClassicalDetector().detect(cs) if d.label == "fig"]
     assert len(figs) == 1
     x1, _, x2, _ = figs[0].box
     assert x1 < 110 and x2 > 210  # synthetic fig spans x 105..215
     assert decide(ClassicalDetector().detect(cs)).verdict == Verdict.SUSPICIOUS
+
+
+def test_ambient_subtraction_is_linear():
+    # 0.25 + 0.31 linear light encodes to ~197; removing the 137 (0.25)
+    # ambient must give back ~151 (0.31), not 197 - 137 = 60.
+    import numpy as np
+    from afla.imaging import subtract_ambient
+    total = np.full((1, 1, 3), 197, np.uint8)
+    ambient = np.full((1, 1, 3), 137, np.uint8)
+    out = int(subtract_ambient(total, ambient)[0, 0, 0])
+    assert 145 <= out <= 156

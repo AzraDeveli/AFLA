@@ -1,10 +1,12 @@
 """Colour-threshold detector (no training needed).
 
 fig          : white - dark frame (only the white LEDs' light, ambient leak
-               removed). The tray is the largest bright region; figs are the
-               compact dark blobs inside the tray's outline. This does not
-               depend on colour, so it survives the yellow lens filter (which
-               turns the light-grey tray saturated yellow).
+               removed), segmented by the green/red ratio. The tray is
+               neutral grey, so behind the yellow lens filter G ~ R; dried
+               figs are brown/orange, G ~ 0.5-0.7 R. A ratio does not change
+               with shading, so the side of the fig facing the LED is not
+               mistaken for tray (a brightness threshold fails there). Figs
+               are searched only inside the tray's outline.
 fluorescence : ambient-subtracted UV frame, bright yellow-green pixels.
 
 Real BGY fluorescence of aflatoxin-producing moulds peaks around 490-510 nm;
@@ -16,40 +18,57 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from ..imaging import CaptureSet, fluorescence_image
+from ..imaging import CaptureSet, fluorescence_image, white_light_image
 from .base import Detection, Detector
 
 
 class ClassicalDetector(Detector):
     def __init__(self, ambient_subtraction: bool = True,
                  fig_min_area: int = 900, fluo_min_area: int = 12,
+                 tray_min_ratio: float = 0.92, tray_max_ratio: float = 1.10,
+                 fig_max_ratio: float = 0.90,
+                 fig_min_value: int = 40, saturation: int = 235,
                  fluo_min_value: int = 70, fluo_hue: tuple[int, int] = (28, 95),
                  fluo_min_sat: int = 60) -> None:
         self.ambient_subtraction = ambient_subtraction
         self.fig_min_area = fig_min_area
+        self.tray_min_ratio = tray_min_ratio
+        self.tray_max_ratio = tray_max_ratio
+        self.fig_max_ratio = fig_max_ratio
+        self.fig_min_value = fig_min_value
+        self.saturation = saturation
         self.fluo_min_area = fluo_min_area
         self.fluo_min_value = fluo_min_value
         self.fluo_hue = fluo_hue
         self.fluo_min_sat = fluo_min_sat
 
     def detect(self, cs: CaptureSet) -> list[Detection]:
-        lit = cv2.subtract(cs.white, cs.dark) if self.ambient_subtraction else cs.white
+        lit = white_light_image(cs, self.ambient_subtraction)
+        # Near-saturated pixels have no valid colour ratio: the camera's
+        # response is compressed there, so white - dark is not the LED light
+        # alone. Real setups should set exposure so the tray stays < 235.
+        lit[cs.white.max(axis=2) >= self.saturation] = 0
         return self.detect_figs(lit) + self.detect_fluorescence(
             fluorescence_image(cs, self.ambient_subtraction))
 
-    def detect_figs(self, white: np.ndarray) -> list[Detection]:
-        v = cv2.cvtColor(white, cv2.COLOR_BGR2HSV)[:, :, 2]
-        v = cv2.GaussianBlur(v, (5, 5), 0)
-        _, bright = cv2.threshold(v, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        n, labels, stats, _ = cv2.connectedComponentsWithStats(bright, connectivity=8)
+    def detect_figs(self, lit: np.ndarray) -> list[Detection]:
+        f = lit.astype(np.float32) + 1.0
+        ratio = f[:, :, 1] / f[:, :, 2]                     # G / R
+        value = lit.max(axis=2)
+        valid = value > self.fig_min_value
+        # neutral grey tray: G ~ R (green bins / belts fall outside this band)
+        tray = (valid & (ratio > self.tray_min_ratio) & (ratio < self.tray_max_ratio)).astype(np.uint8) * 255
+        tray = cv2.morphologyEx(tray, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(tray, connectivity=8)
         if n < 2:
             return []
         tray_id = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-        tray = (labels == tray_id).astype(np.uint8) * 255
-        contours, _ = cv2.findContours(tray, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        hull = np.zeros_like(tray)
+        contours, _ = cv2.findContours((labels == tray_id).astype(np.uint8) * 255,
+                                       cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        hull = np.zeros(lit.shape[:2], np.uint8)
         cv2.fillPoly(hull, [cv2.convexHull(max(contours, key=cv2.contourArea))], 255)
-        mask = cv2.bitwise_and(hull, cv2.bitwise_not(tray))
+        fig = (ratio < self.fig_max_ratio) & valid
+        mask = cv2.bitwise_and(hull, fig.astype(np.uint8) * 255)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
         # figs are compact: drop long thin strips (tray edges, gaps, rails)
