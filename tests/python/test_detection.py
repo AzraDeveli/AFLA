@@ -39,3 +39,17 @@ def test_no_fig_is_rejected():
 def test_fluorescence_outside_fig_is_ignored():
     dets = [Detection("fig", 0.9, (0, 0, 50, 50)), Detection("fluorescence", 0.9, (100, 100, 110, 110))]
     assert decide(dets).verdict == Verdict.CLEAN
+
+
+def test_fig_found_on_yellow_filtered_tray():
+    # The yellow long-pass filter turns the grey tray saturated yellow; the
+    # fig must still be a single, fig-sized box (not the whole tray).
+    import numpy as np
+    cs = make_capture()
+    filt = np.array([0.12, 0.95, 1.0], dtype=np.float32)
+    for k in cs.frames:
+        cs.frames[k] = (cs.frames[k].astype(np.float32) * filt).astype(np.uint8)
+    figs = [d for d in ClassicalDetector().detect(cs) if d.label == "fig"]
+    assert len(figs) == 1
+    x1, y1, x2, y2 = figs[0].box
+    assert (x2 - x1) < 140 and (y2 - y1) < 120  # synthetic fig is 110 x 90 px
