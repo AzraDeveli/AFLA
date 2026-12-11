@@ -22,14 +22,18 @@ e = 0.01;
 
 // --- machine layout -------------------------------------------------------
 AXIS_Z = 220;         // floor -> axis (tray top)
-TRAY = 80;            // tray outer size
+TRAY = 80;            // tray outer size across the belt (y)
+BELT_END = -18;       // belt end; its pushed fig stops ~17 mm further, at the centre
+BELT_H = 10;          // belt top above the tray top
+TRAY_X = [-16.5, 40]; // tray along the belt, 1.5 mm gap to the belt end
 TRAY_T = 6;           // tray frame thickness
-WINDOW = [72, 64];    // clear opening under the mica (x: 4 mm frame, figs
-                      // often stop at the belt edge; y: 8 mm frame the
-                      // detector finds the tray by)
-MICA = [76, 68];      // mica sheet 76 x 68 x 0.5 mm, glued into a pocket
+WINDOW_X = [-13.5, 28.5]; // clear opening under the mica; only 3 mm of frame on the
+WINDOW_Y = 64;            // belt side, where the fig's tail lies. y: 8 mm frame the
+                          // detector finds the tray by
+MICA_X = [-15, 30];   // mica sheet 45 x 68 x 0.5 mm, glued into a pocket
+MICA_Y = 68;
 MICA_POCKET = 0.8;
-STOPPER_H = 18;       // stopper wall at the +x edge, above the tray top
+STOPPER_H = 18;       // stopper wall at x = 34..40 (only a safety stop), above the tray top
 LIP_H = 2;            // lips on the two rail sides: keep a fig from rolling off,
 LIP_RUN = 5.5;        // ramped 20 deg inwards so a tilted fig still slides out
 SHAFT_D = 8;          // steel or aluminium rod, tray hinge
@@ -114,21 +118,21 @@ module servo_ear_holes(x0, x1, dir = 1) {
 module tray_frame() {
   difference() {
     union() {
-      box([-TRAY / 2, TRAY / 2 + 6], [-TRAY / 2, TRAY / 2], [-TRAY_T, 0]);
-      box([TRAY / 2, TRAY / 2 + 6], [-TRAY / 2, TRAY / 2], [-e, STOPPER_H]);  // stopper, clear of the mica
+      box(TRAY_X, [-TRAY / 2, TRAY / 2], [-TRAY_T, 0]);
+      box([TRAY_X[1] - 6, TRAY_X[1]], [-TRAY / 2, TRAY / 2], [-e, STOPPER_H]);  // stopper, clear of the mica
       for (s = [-1, 1]) hull() {                                              // side lips
-        box([-TRAY / 2, TRAY / 2 + e], s > 0 ? [TRAY / 2 - LIP_RUN, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + LIP_RUN], [-1, 0]);
-        box([-TRAY / 2, TRAY / 2 + e], s > 0 ? [TRAY / 2 - e, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + e], [-1, LIP_H]);
+        box([TRAY_X[0], TRAY_X[1] - 5], s > 0 ? [TRAY / 2 - LIP_RUN, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + LIP_RUN], [-1, 0]);
+        box([TRAY_X[0], TRAY_X[1] - 5], s > 0 ? [TRAY / 2 - e, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + e], [-1, LIP_H]);
       }
       // hinge boss, flat bottom flush with the frame
       intersection() {
-        xcyl(18, TRAY / 2, 60);
-        box([TRAY / 2, 61], [-10, 10], [-TRAY_T, 10]);
+        xcyl(18, TRAY_X[1] - e, 60);
+        box([TRAY_X[1] - e, 61], [-10, 10], [-TRAY_T, 10]);
       }
-      box([TRAY / 2, 52], [-9, 9], [-TRAY_T, 0]);
+      box([TRAY_X[1] - e, 52], [-9, 9], [-TRAY_T, 0]);
     }
-    box([-WINDOW[0] / 2, WINDOW[0] / 2], [-WINDOW[1] / 2, WINDOW[1] / 2], [-TRAY_T - e, 1]);
-    box([-MICA[0] / 2 - 0.2, MICA[0] / 2 + 0.2], [-MICA[1] / 2 - 0.2, MICA[1] / 2 + 0.2], [-MICA_POCKET, 1]);
+    box(WINDOW_X, [-WINDOW_Y / 2, WINDOW_Y / 2], [-TRAY_T - e, 1]);
+    box([MICA_X[0] - 0.2, MICA_X[1] + 0.2], [-MICA_Y / 2 - 0.2, MICA_Y / 2 + 0.2], [-MICA_POCKET, 1]);
     xcyl(SHAFT_FIT, 44, 61);                            // rod, glued or grub screw
     translate([54, 0, 0]) cylinder(d = M3, h = 20);      // M3 grub screw onto a flat on the rod
     translate([54, 0, 5]) cylinder(d = M3_NUT, h = 20, $fn = 6);
@@ -282,7 +286,7 @@ module camera_head() {
 // --- IR bracket ---------------------------------------------------------------
 // E18-D80NK (M18 x 45 mm) fixed above the +y side, aimed at the tray centre
 // 48 deg from vertical. The arm never sweeps this quarter.
-IR_POS = [-5, 60, 60];
+IR_POS = [8, 60, 60];   // x: the beam must miss the belt end
 IR_DIR_DEG = 48;   // from vertical, towards -y
 module ir_bracket() {
   difference() {
@@ -357,12 +361,12 @@ else if (part == "m_servos") { servo_body(TRAY_SERVO_TOP); translate([0, 0, -GEA
 else if (part == "m_rail_clean") rail();
 else if (part == "m_rail_suspect") rotate([0, 0, 180]) rail();
 else if (part == "m_rail_stand") rail_stand();
-else if (part == "m_belt") box([-200, -45], [-30, 30], [-4, 16]);
+else if (part == "m_belt") box([-200, BELT_END], [-30, 30], [BELT_H - 20, BELT_H]);
 else assembly();
 
 module assembly() {
   color("gainsboro") rotate([-tray_deg, 0, 0]) tray_frame();
-  color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box([-MICA[0] / 2, MICA[0] / 2], [-MICA[1] / 2, MICA[1] / 2], [-0.5, 0]);
+  color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-0.5, 0]);
   color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 6);
   color("dimgray") { post_head(); post_column(); hub_collar(); ir_bracket(); }
   color("steelblue") tray_coupler();
@@ -373,6 +377,6 @@ module assembly() {
   color("dimgray") rail_stand();
   color([0.1, 0.1, 0.4]) { servo_body(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo_body(ARM_SERVO_TOP, -1); }
   color("black") translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45);
-  // belt end (not printed here): top 16 mm above the tray, ends at x = -45
-  %box([-200, -45], [-30, 30], [-4, 16]);
+  // belt end (not printed here): top BELT_H above the tray, ends at BELT_END
+  %box([-200, BELT_END], [-30, 30], [BELT_H - 20, BELT_H]);
 }

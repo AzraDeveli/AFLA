@@ -34,7 +34,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 
 | Dosya | Adet | Ölçü (mm) | Malzeme ≈ | Destek | Not |
 |---|---|---|---|---|---|
-| `tray_frame.stl` | 1 | 100 × 80 × 24 | 25 cm³ | Yok | Açık gri bas: dedektör tablayı çerçevenin gri rengiyle bulur. Üst yüz yukarı. Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
+| `tray_frame.stl` | 1 | 77 × 80 × 24 | 24 cm³ | Yok | Açık gri bas: dedektör tablayı çerçevenin gri rengiyle bulur. Üst yüz yukarı. Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
 | `camera_arm.stl` | 1 | 167 × 134 × 26 | 69 cm³ | Yok | Yan yatık basılır; göbek deliği yatay. %40 dolgu, 4 duvar. |
 | `camera_head.stl` | 1 | 90 × 40 × 14 | 23 cm³ | Yok | Ters basılır, LED takozları yukarı bakar. Mat siyah. |
 | `arm_gear.stl` | 1 | Ø48 × 8 | 11 cm³ | Yok | 30 diş, modül 1,5. %100 dolgu. |
@@ -43,7 +43,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `tray_coupler.stl` | 1 | Ø25 × 14 | 3 cm³ | Yok | 8 mm mil → tabla servosu boynuzu. %100 dolgu. |
 | `post_head.stl` | 1 | 94 × 72 × 134 | 82 cm³ | **Var** (tüpün altı) | Ayağı üstünde basılır. Tüp, iki servo yuvası, IR braketi oturağı. %40 dolgu. |
 | `post_column.stl` | 1 | 80 × 90 × 132 | 205 cm³ | Yok | Zemine 4 × M4 ile vidalanır. %25 dolgu. |
-| `ir_bracket.stl` | 1 | 155 × 84 × 44 | 18 cm³ | Yok | E18-D80NK'yı 42° eğik tutar (M18 iki somunla). |
+| `ir_bracket.stl` | 1 | 142 × 84 × 44 | 18 cm³ | Yok | E18-D80NK'yı 42° eğik tutar (M18 iki somunla). |
 | `rail.stl` | **2** | 86 × 214 × 21 | 80 cm³ | Yok | Aynı parça; ikincisi montajda 180° çevrilir. 220 mm tablada çapraz sığar. Temiz rayı yeşil, şüpheliyi mavi basın (kırmızı / kahverengi / gri olmasın, mikadan görünür). |
 | `rail_stand.stl` | 1 | 100 × 80 × 74 | 169 cm³ | Yok | Ray sırtını taşıyan A ayak. %20 dolgu. |
 
@@ -55,7 +55,7 @@ Toplam ≈ 780 cm³ (≈ 1 kg PETG). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
 
 | Parça | Adet | Not |
 |---|---|---|
-| Mika levha 76 × 68 × 0,5 mm | 1 (+ yedek) | Tabla cebine gıdaya uygun silikonla yapıştırılır, üstü çerçeveyle aynı hizada. |
+| Mika levha 45 × 68 × 0,5 mm | 1 (+ yedek) | Tabla cebine gıdaya uygun silikonla yapıştırılır, üstü çerçeveyle aynı hizada. |
 | MG996R servo | 2 | Tabla + kol. Sepette 1 tane var, **1 tane daha gerekli**. |
 | 25T alüminyum disk servo boynuzu (Ø25) | 2 | Delik çemberi `HORN_PCD` (18 mm varsayıldı, kumpasla ölçün). |
 | 8 mm çelik / alüminyum mil | 1 × 135 mm | Bir yüzüne set vidası için hafif düzlük açın. |
@@ -95,16 +95,20 @@ Toplam ≈ 780 cm³ (≈ 1 kg PETG). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
 
 ## Bant yüksekliği
 
-Bant bu dosyada yok. Bant üstü tabla üstünden **16 mm** yüksekte (zeminden
-236 mm) olmalı ve x = −45 mm'de bitmeli. Simülasyonda daha yüksek düşüşte
+Bant bu dosyada yok. Bant üstü tabla üstünden **10 mm** yüksekte (zeminden
+230 mm) olmalı ve x = −18 mm'de bitmeli (tablayla arada 1,5 mm boşluk):
+incir bant ucunun ~17 mm ilerisinde, tam ortada durur. Bandın x = −50 ile
+−18 mm arasındaki kısmı, altındaki taşıyıcı dahil, eksenden 80 mm'den uzağa
+taşmamalı (kamera kolu çevresinden döner) ve yan korkulukları x = −45 mm'de
+bitmeli (IR ışınını keser). Simülasyonda daha yüksek düşüşte
 incirlerin duvara yaslandığı görüldü (`docs/simulation.md`).
 
 ## Doğrulanmadı
 
 - Parçalar henüz basılıp birleştirilmedi; ölçüler simülasyon ve CAD
   kontrolüyle doğrulandı.
-- Tablanın yan çıkıntıları gerçek incirle denenmedi. Simülasyonda 45° eğimde
-  sürtünme 0,7'yi geçince inciri tutmaya başlıyor (`docs/simulation.md`).
+- Tablanın yan çıkıntıları ve incirin ortada durması gerçek incirle
+  denenmedi (simülasyon sonuçları: `docs/simulation.md`).
 - MG996R klonlarının gövde ve kulak ölçüleri farklılık gösterir. Baskıdan
   önce `SERVO_*` ve `HORN_PCD` değerlerini kumpasla ölçüp `afla.scad`'de
   güncelleyin.
