@@ -42,7 +42,7 @@
   .dot.off { background: var(--fault); }
 
   /* state pipeline */
-  .pipeline { display: grid; grid-template-columns: repeat(8, 1fr); margin: 18px 0 6px; border: 1px solid var(--rule); background: var(--panel); }
+  .pipeline { display: grid; grid-template-columns: repeat(9, 1fr); margin: 18px 0 6px; border: 1px solid var(--rule); background: var(--panel); }
   .pipeline div { padding: 9px 6px 8px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); text-align: center; border-right: 1px solid var(--rule); position: relative; }
   .pipeline div:last-child { border-right: 0; }
   .pipeline div.active { color: var(--paper); background: var(--ink); }
@@ -109,9 +109,9 @@
 
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; }
-    .pipeline { grid-template-columns: repeat(4, 1fr); }
-    .pipeline div:nth-child(4) { border-right: 0; }
-    .pipeline div:nth-child(-n+4) { border-bottom: 1px solid var(--rule); }
+    .pipeline { grid-template-columns: repeat(3, 1fr); }
+    .pipeline div:nth-child(3n) { border-right: 0; }
+    .pipeline div:nth-child(-n+6) { border-bottom: 1px solid var(--rule); }
   }
 </style>
 </head>
@@ -133,6 +133,7 @@
     <div data-s="ILLUMINATING">Işık</div>
     <div data-s="AWAIT_FRAME">Kare</div>
     <div data-s="AWAIT_VERDICT">Karar</div>
+    <div data-s="ARM_MOVING">Kol</div>
     <div data-s="SORTING">Ayırma</div>
     <div data-s="RETURNING">Dönüş</div>
   </div>

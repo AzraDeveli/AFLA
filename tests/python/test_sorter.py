@@ -78,3 +78,37 @@ def test_suspicious_cycle(tmp_path):
     verdict, store, _ = run_cycle(tmp_path, fluorescent=True)
     assert verdict == (7, int(P.Verdict.SUSPICIOUS))
     assert store.summary()["suspicious"] == 1
+
+
+def test_bottom_view_overrides_clean_top(tmp_path):
+    """Top view clean, spots only underneath: the bottom view rejects the fig."""
+    cfg = Config(data_dir=str(tmp_path / "d"), media_dir=str(tmp_path / "m"), heartbeat_s=10)
+    bridge = FakeBridge()
+    store = RecordStore(cfg.data_dir)
+    views = {P.View.TOP: make_capture(seq=3, fluorescent=False),
+             P.View.BOTTOM: make_capture(seq=3, fluorescent=True)}
+    cam = ScriptedCamera(views[P.View.TOP])
+    sorter = Sorter(cfg, bridge, cam, ClassicalDetector(), store)
+    sorter.attach()
+    for view in P.View:
+        cam.cs = views[view]
+        for phase in P.Phase:
+            n = len(bridge.sent)
+            bridge.handlers[P.RPC_CAPTURE](3, int(phase), int(view))
+            cam.show(phase)
+            deadline = time.time() + 2
+            while time.time() < deadline and len(bridge.sent) == n:
+                time.sleep(0.005)
+        deadline = time.time() + 3
+        while time.time() < deadline and sum(n == P.RPC_VERDICT for n, _ in bridge.sent) <= int(view):
+            time.sleep(0.005)
+    verdicts = [p for n, p in bridge.sent if n == P.RPC_VERDICT]
+    assert verdicts == [(3, int(P.Verdict.CLEAN)), (3, int(P.Verdict.SUSPICIOUS))]
+    bridge.handlers[P.RPC_SORTED](3, int(P.Verdict.SUSPICIOUS), 0)
+    deadline = time.time() + 2
+    while time.time() < deadline and store.summary()["total"] == 0:
+        time.sleep(0.005)
+    rec = store.figs()[0]
+    assert rec["verdict"] == "SUSPICIOUS" and rec["reason"].startswith("bottom:")
+    assert rec["image"].endswith("_bottom.jpg")
+    assert (tmp_path / "m" / rec["image"]).exists()
