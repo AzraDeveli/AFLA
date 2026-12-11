@@ -79,6 +79,20 @@ RUN_ID="run-$(date +%Y%m%d-%H%M%S)"
 RUN_DIR="${ROOT}/sim/results/${RUN_ID}"
 mkdir -p "${RUN_DIR}/media"
 
+LABEL="ambient_subtraction=${AMBIENT} detector=${DETECTOR}"
+echo "[launch] generating and feeding ${FIGS} figs (infected ${INFECTED}, seed ${SEED})"
+: >"${LOGS}/world.log"
+python3 "${ROOT}/sim/tools/world_manager.py" --figs "${FIGS}" --infected "${INFECTED}" --hidden "${HIDDEN}" \
+  --seed "${SEED}" --label "${LABEL}" --out "${RUN_DIR}" > >(tee "${LOGS}/world.log") 2>&1 &
+WORLD_PID=$!
+PIDS+=("${WORLD_PID}")
+# The app starts the belt at once and stops it again when no fig arrives, so
+# wait until the fig meshes are ready.
+until grep -q "feeding" "${LOGS}/world.log"; do
+  kill -0 "${WORLD_PID}" 2>/dev/null || { echo "[launch] world manager failed, see ${LOGS}/world.log"; exit 1; }
+  sleep 0.2
+done
+
 echo "[launch] starting AFLA app (panel: http://localhost:7000)"
 AFLA_PLATFORM=sim AFLA_AUTOSTART="${AUTOSTART}" AFLA_DETECTOR="${AFLA_DETECTOR:-${DETECTOR}}" \
 AFLA_AMBIENT_SUBTRACTION="${AMBIENT}" \
@@ -87,10 +101,7 @@ AFLA_MEDIA_DIR="${RUN_DIR}/media" AFLA_BATCH_NAME="${RUN_ID}" \
   python3 "${ROOT}/app/python/main.py" >"${LOGS}/app.log" 2>&1 &
 PIDS+=($!)
 
-LABEL="ambient_subtraction=${AMBIENT} detector=${DETECTOR}"
-echo "[launch] feeding ${FIGS} figs (infected ${INFECTED}, seed ${SEED})"
-python3 "${ROOT}/sim/tools/world_manager.py" --figs "${FIGS}" --infected "${INFECTED}" --hidden "${HIDDEN}" \
-  --seed "${SEED}" --label "${LABEL}" --out "${RUN_DIR}" 2>&1 | tee "${LOGS}/world.log"
+wait "${WORLD_PID}"
 cp "${LOGS}"/*.log "${RUN_DIR}/" 2>/dev/null || true
 
 if [[ "${KEEP}" == 1 ]]; then

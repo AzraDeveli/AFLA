@@ -20,14 +20,18 @@ import argparse
 import csv
 import json
 import math
+import multiprocessing
 import random
 import signal
 import sys
+import tempfile
 import threading
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 from gz.msgs10.boolean_pb2 import Boolean
 from gz.msgs10.double_pb2 import Double
 from gz.msgs10.entity_factory_pb2 import EntityFactory
@@ -36,6 +40,8 @@ from gz.msgs10.material_color_pb2 import MaterialColor
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.msgs10.stringmsg_pb2 import StringMsg
 from gz.transport13 import Node
+
+from fig_mesh import FigMesh
 
 # --- geometry (must match sim/worlds/afla_cabin.sdf) -----------------------
 SPAWN_X, SPAWN_Z = -0.40, 0.265
@@ -79,11 +85,11 @@ class Fig:
     _where: str = field(default="", repr=False)
 
 
-def fig_sdf(fig: Fig, rng: random.Random) -> str:
+def fig_sdf(fig: Fig, rng: random.Random, meshes: Path, seed: int) -> str:
     # Dried figs are pressed flat: ~32-40 mm across, 12-15 mm thick.
     rx, ry = rng.uniform(0.016, 0.020), rng.uniform(0.014, 0.018)
     rz = rng.uniform(0.006, 0.0075)
-    # Collision = the same flat ellipsoid as the visual. It only rests stably
+    # Collision = the flat ellipsoid the wrinkled mesh is built on. It only rests stably
     # on its wide face, like a real pressed fig. (A cylinder rolled and stood
     # on its rim like a wheel; a box could stand on one of its side faces.)
     mass = rng.uniform(0.012, 0.020)
@@ -92,43 +98,41 @@ def fig_sdf(fig: Fig, rng: random.Random) -> str:
     izz = mass * (rx**2 + ry**2) / 5
     # dried fig skin: golden brown, varying
     base = (rng.uniform(0.42, 0.58), rng.uniform(0.26, 0.36), rng.uniform(0.10, 0.16))
-    body = (f'<visual name="skin"><geometry><ellipsoid><radii>{rx} {ry} {rz}</radii></ellipsoid>'
-            f'</geometry><material><ambient>{base[0]*.6} {base[1]*.6} {base[2]*.6} 1</ambient>'
-            f'<diffuse>{base[0]} {base[1]} {base[2]} 1</diffuse><specular>0.05 0.05 0.05 1</specular>'
-            f'</material></visual>')
+    base = (base[0], min(base[1], 0.66 * base[0]), base[2])  # never olive green
 
     def surface_point(r_scale, bottom=False):
         a = rng.uniform(0, 2 * math.pi)
         d = math.sqrt(rng.uniform(0, 1)) * r_scale
-        x, y = d * rx * math.cos(a), d * ry * math.sin(a)
-        z = rz * math.sqrt(max(0.0, 1 - (x / rx) ** 2 - (y / ry) ** 2))
-        return x, y, (-z if bottom else z)
+        return d * rx * math.cos(a), d * ry * math.sin(a), not bottom
 
     spots = []
     for i in range(fig.spots):
         # Underside spots stay near the centre so the body hides them from the
         # top view (spots near the rim would peek out of the silhouette).
-        x, y, z = surface_point(0.35 if fig.hidden else 0.65, bottom=fig.hidden)
-        r = rng.uniform(0.0022, 0.0038)
-        if fig.hidden:
-            z += r * 1.1  # mirror the sink-in offset below for the underside
-        # Under white light a BGY spot is only a slightly paler blemish.
-        c = tuple(min(1.0, v * 1.15 + 0.04) for v in base)
-        spots.append(
-            f'<visual name="afla_fluo_{fig.strength}_{i}"><pose>{x} {y} {z - r * 0.55} 0 0 0</pose>'
-            f'<geometry><sphere><radius>{r}</radius></sphere></geometry>'
+        x, y, top = surface_point(0.35 if fig.hidden else 0.65, bottom=fig.hidden)
+        spots.append((x, y, top, rng.uniform(0.0022, 0.0038) * 0.9))
+    # Sugar crusts: bright under white light, no fluorescence - a classic
+    # false positive for colour-only sorting.
+    sugar = [(*surface_point(0.7), rng.uniform(0.0025, 0.0040) * 0.9) for _ in range(fig.sugar)]
+
+    # The look has its own random stream, so a seed keeps giving the same batch.
+    mesh = FigMesh((rx, ry, rz), base, sugar, np.random.default_rng([seed, int(fig.name[4:])]))
+    skin = meshes / f"{fig.name}.obj"
+    mesh.write_skin(skin, skin.with_suffix(".png"))
+    visuals = [
+        f'<visual name="skin"><geometry><mesh><uri>file://{skin}</uri></mesh></geometry>'
+        f'<material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular>'
+        f'<pbr><metal><albedo_map>{skin.with_suffix(".png")}</albedo_map><roughness>0.75</roughness>'
+        f'<metalness>0</metalness></metal></pbr></material></visual>']
+    # Under white light a BGY spot is only a slightly paler blemish.
+    c = tuple(min(1.0, v * 1.15 + 0.04) for v in base)
+    for i, spot in enumerate(spots):
+        patch = meshes / f"{fig.name}_spot{i}.obj"
+        mesh.write_patch(patch, *spot)
+        visuals.append(
+            f'<visual name="afla_fluo_{fig.strength}_{i}"><geometry><mesh><uri>file://{patch}</uri></mesh></geometry>'
             f'<material><ambient>{c[0]*.6} {c[1]*.6} {c[2]*.6} 1</ambient>'
             f'<diffuse>{c[0]} {c[1]} {c[2]} 1</diffuse><emissive>0 0 0 1</emissive></material></visual>')
-    for i in range(fig.sugar):
-        # Sugar crystals: bright under white light, no fluorescence - a
-        # classic false positive for colour-only sorting.
-        x, y, z = surface_point(0.7)
-        r = rng.uniform(0.0025, 0.0040)
-        spots.append(
-            f'<visual name="sugar_{i}"><pose>{x} {y} {z - r * 0.5} 0 0 0</pose>'
-            f'<geometry><sphere><radius>{r}</radius></sphere></geometry>'
-            f'<material><ambient>0.6 0.6 0.58 1</ambient><diffuse>0.92 0.92 0.88 1</diffuse>'
-            f'</material></visual>')
 
     return f"""<?xml version="1.0"?>
 <sdf version="1.9"><model name="{fig.name}">
@@ -138,10 +142,21 @@ def fig_sdf(fig: Fig, rng: random.Random) -> str:
     <collision name="col"><geometry><ellipsoid><radii>{rx} {ry} {rz}</radii></ellipsoid></geometry>
       <surface><friction><ode><mu>0.9</mu><mu2>0.9</mu2></ode></friction>
       <bounce><restitution_coefficient>0.05</restitution_coefficient></bounce></surface></collision>
-    {body}
-    {''.join(spots)}
+    {''.join(visuals)}
   </link>
 </model></sdf>"""
+
+
+def _gz_request(service: str, msg_type: str, data: bytes, timeout_ms: int) -> bool:
+    """Runs in its own process: Node.request() keeps the GIL while it waits, so
+    next to the pose / UV subscriptions it can freeze until the timeout.
+    The message travels as type name + bytes (gz messages cannot be pickled)."""
+    global _request_node
+    if "_request_node" not in globals():
+        _request_node = Node()
+    req_type = {"EntityFactory": EntityFactory, "Entity": Entity}[msg_type]
+    ok, rep = _request_node.request(service, req_type.FromString(data), req_type, Boolean, timeout_ms)
+    return ok and rep.data
 
 
 class WorldManager:
@@ -150,6 +165,7 @@ class WorldManager:
         self.rng = random.Random(args.seed)
         self.world = args.world
         self.node = Node()
+        self.requests = ProcessPoolExecutor(1, multiprocessing.get_context("spawn"))
         self.figs: dict[str, Fig] = {}
         self.lock = threading.Lock()
         self.spawned = 0
@@ -188,6 +204,7 @@ class WorldManager:
         n_inf = round(a.figs * a.infected)
         infected = [True] * n_inf + [False] * (a.figs - n_inf)
         self.rng.shuffle(infected)
+        meshes = Path(tempfile.mkdtemp(prefix="afla-figs-"))  # only Gazebo needs them
         plan = []
         for idx, inf in enumerate(infected):
             fig = Fig(name=f"fig_{idx + 1:04d}", infected=inf)
@@ -197,7 +214,7 @@ class WorldManager:
                 fig.hidden = self.rng.random() < a.hidden
             elif self.rng.random() < a.sugar:
                 fig.sugar = self.rng.randint(1, 2)
-            fig.sdf = fig_sdf(fig, self.rng)
+            fig.sdf = fig_sdf(fig, self.rng, meshes, a.seed)
             fig.y0 = self.rng.uniform(-0.008, 0.008)
             fig.yaw = self.rng.uniform(-math.pi, math.pi)
             plan.append(fig)
@@ -212,8 +229,8 @@ class WorldManager:
         req.pose.position.y = fig.y0
         req.pose.position.z = SPAWN_Z
         req.pose.orientation.z, req.pose.orientation.w = math.sin(fig.yaw / 2), math.cos(fig.yaw / 2)
-        ok, rep = self.node.request(f"/world/{self.world}/create", req, EntityFactory, Boolean, 2000)
-        if not (ok and rep.data):
+        if not self.requests.submit(_gz_request, f"/world/{self.world}/create", "EntityFactory",
+                                    req.SerializeToString(), 2000).result():
             print(f"[world] spawn of {fig.name} failed, retrying", flush=True)
             return
         with self.lock:
@@ -262,7 +279,7 @@ class WorldManager:
     def remove(self, fig: Fig) -> None:
         e = Entity()
         e.name, e.type = fig.name, Entity.MODEL
-        self.node.request(f"/world/{self.world}/remove", e, Entity, Boolean, 1000)
+        self.requests.submit(_gz_request, f"/world/{self.world}/remove", "Entity", e.SerializeToString(), 1000)
 
     # --- results ----------------------------------------------------------
     def summary(self) -> dict:
@@ -356,6 +373,9 @@ class WorldManager:
             time.sleep(0.05)
         s = self.write_results()
         print("[world] SUMMARY " + json.dumps(s), flush=True)
+        for t in threading.enumerate():  # pending removals need the request process
+            if isinstance(t, threading.Timer):
+                t.join()
         return 0
 
 
