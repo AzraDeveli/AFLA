@@ -2,8 +2,14 @@
 //
 //   Idle --Start--> Feeding --fig on tray--> Settling (belt overrun, then
 //   belt stop and settle) --> [Illuminating ->
-//   AwaitFrame] x {Dark, White, Uv} --> AwaitVerdict --> Sorting -->
-//   Returning --> Feeding (or Idle after Stop)
+//   AwaitFrame] x {Dark, White, Uv} --> AwaitVerdict
+//     --Suspicious--> Sorting
+//     --Clean (top view)--> ArmMoving (arm swings under the mica tray)
+//         --> [Illuminating -> AwaitFrame] x {Dark, White, Uv}
+//         --> AwaitVerdict --> ArmMoving (arm back up) --> Sorting
+//   Sorting --> Returning --> Feeding (or Idle after Stop)
+//
+//   The tray only tilts with the arm up, so a falling fig never meets it.
 //
 //   Any state --lid open / e-stop--> Fault (latched, outputs off)
 //   Fault --Reset (cabin safe)--> Idle (fig left on tray is rejected first)
@@ -55,6 +61,7 @@ class Controller {
   State state() const { return state_; }
   Fault fault() const { return fault_; }
   Phase phase() const { return phase_; }
+  View view() const { return view_; }
   uint32_t seq() const { return seq_; }
   bool running() const { return run_; }
   bool uvOn() const { return uv_on_; }
@@ -74,6 +81,8 @@ class Controller {
   void nextFig();
   bool hostLost();
   void startSort(Verdict v, uint8_t flags);
+  void tilt();
+  void moveArm(View v);
 
   Hal& hal_;
   HostLink& link_;
@@ -82,6 +91,7 @@ class Controller {
   State state_ = State::Idle;
   Fault fault_ = Fault::None;
   Phase phase_ = Phase::Dark;
+  View view_ = View::Top;
   uint32_t now_ = 0;
   uint32_t state_since_ = 0;
   uint32_t seq_ = 0;

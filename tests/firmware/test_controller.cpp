@@ -72,6 +72,26 @@ struct Rig {
     }
     return link.last("capture")->a;
   }
+  // top view clean -> bottom view captured -> final verdict; tray tilting
+  void inspectBothViews(Verdict bottom, uint32_t ack_delay = 20) {
+    uint32_t seq = captureAll(ack_delay);
+    CHECK(link.last("capture")->c == (uint32_t)View::Top);
+    ctrl.onVerdict(seq, Verdict::Clean);
+    run(2);
+    CHECK(ctrl.state() == State::ArmMoving);
+    CHECK(hal.arm == cfg.arm_bottom_deg);
+    captureAll(ack_delay);
+    CHECK(link.last("capture")->c == (uint32_t)View::Bottom);
+    CHECK(link.last("capture")->a == seq);  // same fig, second view
+    ctrl.onVerdict(seq, bottom);
+    run(2);
+    CHECK(ctrl.state() == State::ArmMoving);  // arm goes up before the tilt
+    CHECK(hal.arm == cfg.arm_top_deg);
+    CHECK(hal.tray == cfg.tray_level_deg);
+    run(cfg.arm_move_ms);
+    CHECK(ctrl.state() == State::Sorting);
+    CHECK(hal.tilts_with_arm_down == 0);
+  }
 };
 
 // Tests ---------------------------------------------------------------------
@@ -82,6 +102,7 @@ TEST(starts_safe) {
   CHECK(!r.hal.belt);
   CHECK(r.hal.uv == 0 && r.hal.white == 0);
   CHECK(r.hal.tray == 90);
+  CHECK(r.hal.arm == r.cfg.arm_top_deg);
 }
 
 TEST(happy_path_clean) {
@@ -90,13 +111,8 @@ TEST(happy_path_clean) {
   CHECK(r.hal.belt);
   r.run(100);
   r.hal.fig = true;
-  uint32_t seq = r.captureAll();
-  r.run(1);
-  CHECK(r.ctrl.state() == State::AwaitVerdict);
-  CHECK(r.hal.uv == 0);  // UV off right after the UV frame
-  r.ctrl.onVerdict(seq, Verdict::Clean);
-  r.run(1);
-  CHECK(r.ctrl.state() == State::Sorting);
+  r.inspectBothViews(Verdict::Clean);
+  CHECK(r.hal.uv == 0);
   CHECK(r.hal.tray == r.cfg.tray_clean_deg);
   r.run(r.cfg.sort_hold_ms + r.cfg.return_ms + 5);
   CHECK(r.link.last("sorted") && r.link.last("sorted")->b == (uint32_t)Verdict::Clean);
@@ -135,7 +151,17 @@ TEST(lid_open_during_overrun_stops_belt) {
   CHECK(!r.hal.belt);  // overrun must not resume after a fault
 }
 
-TEST(suspicious_goes_to_suspect_bin) {
+TEST(uv_off_while_waiting_for_verdict) {
+  Rig r;
+  r.ctrl.command(Command::Start);
+  r.hal.fig = true;
+  r.captureAll();
+  r.run(1);
+  CHECK(r.ctrl.state() == State::AwaitVerdict);
+  CHECK(r.hal.uv == 0);  // UV off right after the UV frame
+}
+
+TEST(suspicious_from_top_skips_bottom_view) {
   Rig r;
   r.ctrl.command(Command::Start);
   r.hal.fig = true;
@@ -143,9 +169,39 @@ TEST(suspicious_goes_to_suspect_bin) {
   r.ctrl.onVerdict(seq, Verdict::Suspicious);
   r.run(2);
   CHECK(r.hal.tray == r.cfg.tray_suspect_deg);
+  CHECK(r.hal.arm == r.cfg.arm_top_deg);  // arm never left the top
+  CHECK(r.link.count("capture") == 3);
   r.run(r.cfg.sort_hold_ms + r.cfg.return_ms + 5);
   CHECK(r.ctrl.counters().suspicious == 1);
   CHECK(r.ctrl.counters().forced == 0);
+}
+
+TEST(suspicious_from_bottom_rejects) {
+  Rig r;
+  r.ctrl.command(Command::Start);
+  r.hal.fig = true;
+  r.inspectBothViews(Verdict::Suspicious);
+  CHECK(r.hal.tray == r.cfg.tray_suspect_deg);
+  r.run(r.cfg.sort_hold_ms + r.cfg.return_ms + 5);
+  CHECK(r.ctrl.counters().suspicious == 1);
+  CHECK(r.ctrl.counters().forced == 0);
+}
+
+TEST(bottom_frame_timeout_raises_arm_then_rejects) {
+  Rig r;
+  r.ctrl.command(Command::Start);
+  r.hal.fig = true;
+  uint32_t seq = r.captureAll();
+  r.ctrl.onVerdict(seq, Verdict::Clean);
+  CHECK(r.runUntilCapture(r.cfg.arm_move_ms + 500));  // bottom dark, never acked
+  r.run(2 * r.cfg.frame_timeout_ms + 200);
+  CHECK(r.ctrl.state() == State::ArmMoving);
+  CHECK(r.hal.arm == r.cfg.arm_top_deg);
+  r.run(r.cfg.arm_move_ms);
+  CHECK(r.hal.tray == r.cfg.tray_suspect_deg);
+  CHECK(r.hal.tilts_with_arm_down == 0);
+  r.run(r.cfg.sort_hold_ms + r.cfg.return_ms + 5);
+  CHECK(r.link.last("sorted")->c & kSortForced);
 }
 
 TEST(early_verdict_is_kept) {
@@ -160,8 +216,8 @@ TEST(early_verdict_is_kept) {
     r.ctrl.onFrameCaptured(m->a, (Phase)m->b);
   }
   r.run(2);
-  CHECK(r.ctrl.state() == State::Sorting);
-  CHECK(r.hal.tray == r.cfg.tray_clean_deg);
+  CHECK(r.ctrl.state() == State::ArmMoving);  // clean from above: look below
+  CHECK(r.hal.arm == r.cfg.arm_bottom_deg);
 }
 
 TEST(verdict_timeout_rejects_fig) {
@@ -316,7 +372,7 @@ TEST(tray_jam_faults_after_retry) {
   r.hal.fig = true;
   r.hal.jammed = true;
   uint32_t seq = r.captureAll();
-  r.ctrl.onVerdict(seq, Verdict::Clean);
+  r.ctrl.onVerdict(seq, Verdict::Suspicious);
   r.run(2 * (r.cfg.sort_hold_ms + r.cfg.return_ms) + 10);
   CHECK(r.ctrl.fault() == Fault::TrayJam);
 }
@@ -342,9 +398,9 @@ TEST(stop_finishes_current_fig) {
   Rig r;
   r.ctrl.command(Command::Start);
   r.hal.fig = true;
-  uint32_t seq = r.captureAll();
+  r.run(5);  // fig on the tray, cycle started
   r.ctrl.command(Command::Stop);
-  r.ctrl.onVerdict(seq, Verdict::Clean);
+  r.inspectBothViews(Verdict::Clean);
   r.run(r.cfg.sort_hold_ms + r.cfg.return_ms + 5);
   CHECK(r.ctrl.counters().clean == 1);
   CHECK(r.ctrl.state() == State::Idle);
@@ -361,7 +417,8 @@ TEST(stop_while_feeding_stops_belt) {
 }
 
 TEST(cycle_time_under_budget) {
-  // With a responsive Linux side one fig takes well under 2 s.
+  // A clean fig is inspected from both sides (two arm swings): the worst
+  // case. With a responsive Linux side it stays under 4 s.
   Rig r;
   r.ctrl.command(Command::Start);
   r.hal.fig = true;
@@ -369,10 +426,13 @@ TEST(cycle_time_under_budget) {
   uint32_t seq = r.captureAll(30);
   r.run(150);  // inference time
   r.ctrl.onVerdict(seq, Verdict::Clean);
-  while (r.ctrl.counters().clean == 0 && r.hal.t - t0 < 5000) r.run(1);
+  r.captureAll(30);
+  r.run(150);
+  r.ctrl.onVerdict(seq, Verdict::Clean);
+  while (r.ctrl.counters().clean == 0 && r.hal.t - t0 < 8000) r.run(1);
   const uint32_t dt = r.hal.t - t0;
-  std::printf("  cycle time: %u ms\n", (unsigned)dt);
-  CHECK(dt < 2000);
+  std::printf("  cycle time (both views): %u ms\n", (unsigned)dt);
+  CHECK(dt < 4000);
 }
 
 int main() {

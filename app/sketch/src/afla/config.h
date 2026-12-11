@@ -52,6 +52,13 @@ struct Config {
   uint32_t return_ms = 350;         // time for the tray to level again
   uint8_t sort_retries = 1;         // extra tilts if the fig did not drop
 
+  // --- camera arm (second servo, coaxial with the tray hinge) -----------
+  // The arm carries camera, LEDs and IR sensor. A fig that looks clean from
+  // the top is inspected again from below through the mica floor.
+  int16_t arm_top_deg = 0;
+  int16_t arm_bottom_deg = 180;
+  uint32_t arm_move_ms = 700;       // 180 deg swing incl. settling (MG996R loaded)
+
   // --- LED drive (0-255 PWM duty) ----------------------------------------
   uint8_t white_duty = 255;
   uint8_t uv_duty = 255;

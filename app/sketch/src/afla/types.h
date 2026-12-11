@@ -17,6 +17,13 @@ enum class Phase : uint8_t {
 };
 constexpr uint8_t kPhaseCount = 3;
 
+// Which side of the fig the camera arm looks at. The tray floor is clear
+// mica, so the arm can swing under it. Values are part of the protocol.
+enum class View : uint8_t {
+  Top = 0,     // arm up, looking down at the fig
+  Bottom = 1,  // arm swung under the tray, looking up through the mica
+};
+
 // Sorting decision. Values are part of the Bridge protocol.
 enum class Verdict : uint8_t {
   None = 0,
@@ -35,6 +42,7 @@ enum class State : uint8_t {
   Sorting = 6,       // tray tilted towards the clean / suspicious bin
   Returning = 7,     // tray going back to level
   Fault = 8,         // latched safety stop, needs Reset
+  ArmMoving = 9,     // camera arm swinging between the top and bottom view
 };
 
 // Why the controller is in State::Fault (or why a fig was force-rejected).
@@ -74,5 +82,6 @@ const char* toString(State s);
 const char* toString(Fault f);
 const char* toString(Phase p);
 const char* toString(Verdict v);
+const char* toString(View v);
 
 }  // namespace afla
