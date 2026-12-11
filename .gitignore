@@ -18,3 +18,4 @@ app/models/*.onnx
 .vscode/
 .idea/
 *.swp
+.claude/
