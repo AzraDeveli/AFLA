@@ -10,6 +10,7 @@
 | D6 (PWM) | Beyaz LED sürücü PWM girişi | 3 W, 700 mA sabit akım sürücü |
 | D9 (PWM) | UV-A LED sürücü PWM girişi | 365 nm, 700 mA sabit akım sürücü |
 | D10 | MG996R tabla servosu sinyal | Servo beslemesi ayrı 5–6 V hattan |
+| D11 | MG996R kamera kolu servosu sinyal | Aynı 6 V hat; kol 0° üstte, 180° mikanın altında |
 | D2 | E18-D80NK IR sensör çıkışı | NPN açık kollektör, `INPUT_PULLUP`, LOW = incir var |
 | D3 | Kapak limit switch (C-168) | GND'ye, `INPUT_PULLUP`, LOW = kapak kapalı, kesme |
 | D4 | Acil stop NC kontağı | GND'ye, `INPUT_PULLUP`, HIGH = basılı veya kablo kopuk, kesme |
@@ -21,7 +22,7 @@
 |-------|------|-------|
 | 12V 40 RPM L redüktörlü DC motor | 1 | Bant tahriki |
 | L298N çift motor sürücü | 1 | Bant motoru (kanal A); kanal B yedek |
-| MG996R servo | 1 | Eğilen tabla |
+| MG996R servo | 2 | Eğilen tabla + kamera kolu (ikincisi **sepete eklenmeli**) |
 | MG90S servo | 1 | Yedek: hazne çıkışında tekleme kapağı (singulator) |
 | 2–3 W power LED sürücü, PWM girişli (700 mA) | 2 | Beyaz ve UV LED sürücüsü |
 | Sürücülü 3 W power LED kartı | 2 | Beyaz aydınlatma |
@@ -45,7 +46,7 @@ UNO Q, kamera ve USB-C PD hub sepette yok (kart yarışmadan gelecek).
 12 V adaptör ─ sigorta 3 A ─┬─ L298N 12 V ─ bant motoru
                             ├─ LED sürücü (beyaz) ─ 3 W LED
                             ├─ sigorta 2 A ─ LED sürücü (UV) ─ 365 nm LED + soğutucu
-                            └─ XL4015 (6 V) ─ 1000 µF ─ MG996R
+                            └─ XL4015 (6 V) ─ 1000 µF ─ 2 × MG996R (tabla, kol)
 USB-C PD hub ─ UNO Q + USB kamera
 Tüm GND'ler tek noktada birleşir.
 ```
@@ -55,7 +56,7 @@ Tüm GND'ler tek noktada birleşir.
 `unoq_hal.cpp` varsayılan olarak Arduino `Servo` kütüphanesini kullanır
 (`AFLA_SERVO_USE_LIB=1`). UNO Q Zephyr çekirdeğinde `Servo` desteği kart
 gelince doğrulanmalıdır. Desteklenmiyorsa `AFLA_SERVO_USE_LIB=0` ile
-`analogWrite` yoluna geçilir; bu yol yalnızca D10 PWM'i 50 Hz'de çalışıyorsa
+`analogWrite` yoluna geçilir; bu yol yalnızca D10 / D11 PWM'i 50 Hz'de çalışıyorsa
 doğrudur (gerekirse Zephyr devicetree overlay ile PWM periyodu 20 ms yapılır).
 
 ## UV-A güvenliği
@@ -66,3 +67,20 @@ doğrudur (gerekirse Zephyr devicetree overlay ile PWM periyodu 20 ms yapılır)
   darbelerle yanar.
 - Kabin iç yüzeyi mat siyah olmalı; parlak yüzeyler UV yansıması ve sahte
   floresans üretir.
+
+## Muayene istasyonu (mika tabla + dönen kamera kolu)
+
+Tablanın tabanı saydam mikadır. Kamera, beyaz LED ve 365 nm UV LED, tabla
+menteşesiyle aynı eksende dönen bir kolun ucundadır. Önce üstten bakılır;
+incir üstten temiz görünürse kol mikanın altına döner (180°), aynı
+karanlık / beyaz / UV üçlüsü alttan çekilir. Kol her zaman tabla eğilmeden
+önce yukarı döner, düşen incir kola çarpmaz. Ayrılan incirler sağ (temiz) ve
+sol (şüpheli) **raylardan** kayar.
+
+- E18-D80NK IR sensörü kolda değil: kol yalnızca −y (şüpheli ray) tarafından
+  döner, +y üst çeyrek hiç süpürülmez. Sensör orada sabit bir brakette,
+  tablaya 42° eğik bakar.
+- Ray sırtı eksenden 135 mm aşağıda; kol başı en fazla 115 mm'ye ulaşır.
+- Yarıçap (kamera optik merkezi → eksen) 100 mm, kamera yatay görüş açısı
+  ≈ 63°.
+- Baskı parçaları ve montaj: `hardware/3d/README.md`.

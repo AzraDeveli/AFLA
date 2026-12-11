@@ -1,8 +1,9 @@
 # Gazebo simülasyonu
 
-AFLA'nın tamamını kart ve kabin olmadan çalıştırır: bant, eğilen tabla,
-kutular, IR sensör, kamera, beyaz ve 365 nm LED'ler, kabin ışık sızıntısı ve
-floresan incirler. Simülasyonda çalışan MCU mantığı ve Linux uygulaması,
+AFLA'nın tamamını kart ve kabin olmadan çalıştırır: bant, mika tabanlı
+eğilen tabla, mikanın altına dönebilen kamera kolu (kamera + beyaz ve 365 nm
+LED'ler), sağ / sol raylar, IR sensör, kabin ışık sızıntısı ve floresan
+incirler. Simülasyonda çalışan MCU mantığı ve Linux uygulaması,
 karta yüklenen kodla **aynı koddur**.
 
 ## Hızlı başlangıç
@@ -36,7 +37,7 @@ Koşu sonunda:
 
 ```
 sim/results/run-<tarih>/summary.json   # yakalama oranı, yanlış ret, verim...
-sim/results/run-<tarih>/figs.csv       # her incir: gerçek durum ve düştüğü kutu
+sim/results/run-<tarih>/figs.csv       # her incir: gerçek durum ve indiği ray
 sim/results/run-<tarih>/media/         # uygulamanın kaydettiği incir fotoğrafları
 sim/results/run-<tarih>/*.log          # gazebo, mcu, app, world
 sim/results/app_data/afla.db           # uygulamanın kayıtları (her koşu ayrı parti)
@@ -53,7 +54,8 @@ ham görüntüsü (filtre öncesi), yeşil çizgiler IR sensörün ışınları.
 flowchart LR
     subgraph GZ[Gazebo Harmonic - sim/worlds/afla_cabin.sdf]
         BELT[bant<br/>TrackController]
-        TRAY[tabla<br/>JointPositionController]
+        TRAY[mika tabla<br/>JointPositionController]
+        ARM[kamera kolu<br/>JointPositionController]
         CAM[kamera 640x480 30 fps]
         IR[IR: gpu_lidar]
         LED[white_led / uv_led<br/>ambient_leak]
@@ -72,7 +74,7 @@ flowchart LR
     WM[world_manager.py<br/>besleyici · floresans · hakem]
 
     CORE --- HAL
-    HAL -- track_cmd_vel / cmd_pos / light_config --> GZ
+    HAL -- track_cmd_vel / tabla ve kol cmd_pos / light_config --> GZ
     IR -- /afla/ir --> HAL
     TB <-- JSON satırları --> SB
     CAM -- /afla/camera --> GC
@@ -87,8 +89,11 @@ flowchart LR
 | STM32 + `sketch.ino` | `sim/mcu_sim` (aynı `Controller`, `GzHal` ile) |
 | Arduino_RouterBridge | `TcpBridge` ↔ `SimBridge` (aynı yöntem adları) |
 | L298N + DC motor + bant | `TrackController` yüzey hızı, 0,06 m/s |
-| MG996R | Eklem konum kontrolcüsü, 350°/s dönüş hızı sınırıyla |
-| E18-D80NK IR | Aşağı bakan 7×7 ışınlı `gpu_lidar`, 2 tarama debounce |
+| MG996R (tabla) | Eklem konum kontrolcüsü, 350°/s dönüş hızı sınırıyla |
+| MG996R (kamera kolu) | Tabla menteşesiyle eş eksenli eklem, aynı hız sınırı; 0° üst, 180° alt |
+| Mika tabla | Gri çerçeve + saydam görsel (72 × 64 mm pencere) |
+| Sağ / sol raylar | Çatı biçimli ayırıcı, sırtı eksenden 135 mm aşağıda |
+| E18-D80NK IR | +y üstünde sabit, tablaya 42° eğik 7×3 ışınlı `gpu_lidar`, 2 tarama debounce |
 | Kapak switch / acil stop | `/afla/sim/lid_closed`, `/afla/sim/estop` konuları |
 | USB kamera + sarı filtre | Gazebo kamera + `GzCamera` içinde kanal geçirgenliği |
 | 365 nm LED + floresans | Mor ışık + leke görsellerinin emissive rengi (UV açıkken) |
@@ -111,10 +116,36 @@ Gerçekçi zorluklar bilerek eklenmiştir:
   UV'de floresan vermeyen lekeler (renk tabanlı ayıklamanın klasik hatası).
 - **Floresans gücü:** zayıf / orta / güçlü lekeler.
 - **Alt yüzde leke (`--hidden`, varsayılan %10):** lekesi yalnızca alt yüzün
-  ortasında olan enfekte incirler. Üstten bakan tek kamera bunları göremez.
-  Bu, BGY yönteminin her aflatoksinli inciri yakalayamamasının bilinen bir
-  karşılığıdır; yakalama oranı bu yüzden %100 çıkmaz. Gerçek makinede
-  incirin çevrilmesi ya da ikinci bir alttan kamera ile kapatılabilir.
+  ortasında olan enfekte incirler. Üstten bakış bunları göremez; incir
+  üstten temiz görünürse kol mikanın altına döner ve aynı üç kareyi alttan
+  çeker. Hakem bunları `spots_down_caught` olarak ayrıca sayar.
+
+## İki görüşlü muayene (mika tabla + dönen kol)
+
+1. İncir tablaya iner, kol yukarıdadır: karanlık / beyaz / UV kareleri
+   (`view=0`).
+2. Karar **şüpheli** ise kol hiç dönmez, tabla şüpheli raya eğilir.
+3. Karar **temiz** ise kol −y tarafından mikanın altına döner (`ArmMoving`,
+   700 ms), aynı üç kare alttan çekilir (`view=1`), ikinci karar verilir.
+4. Kol yukarı döner, ancak ondan sonra tabla eğilir: düşen incir kola
+   çarpmaz. Firmware testi bunu her durumda denetler
+   (`tilts_with_arm_down == 0`).
+
+Panel kaydında alttan verilen kararın gerekçesi `bottom:` ile başlar,
+görüntüsü `*_bottom.jpg` olarak saklanır.
+
+Simülasyonda bu tasarımdan çıkan dersler:
+
+- **IR kolda olamaz.** E18-D80NK 45 mm uzunluğunda; kolun ucunda olunca kol
+  aşağı döndüğünde raylara çarpar. Kol yalnızca −y tarafından döndüğü için
+  +y üst çeyrek boştur; sensör oraya sabitlendi.
+- **IR tablanın bant tarafını da görmeli.** İncirler çoğu zaman bant
+  ucundaki kenarda durur. Sensör yalnızca ortayı görünce ilk incir
+  algılanmadı, bant ikinci inciri de tablaya itti.
+- **Kameranın uzun kenarı bant yönünde olmalı.** Aksi hâlde kenarda duran
+  incirin bir kısmı kadraj dışında kalıyor ve leke kaçıyordu.
+- **Mika penceresi bant yönünde geniş.** Çerçeve bant tarafında 4 mm; 8 mm
+  iken kenardaki incirin altı opak çerçevenin üstüne geliyordu.
 
 ## Fiziksel modelden çıkan dersler
 
@@ -142,23 +173,42 @@ gösterdi:
 ## Hakem ve metrikler
 
 `world_manager.py` her incirin gerçek durumunu bilir; AFLA uygulaması
-bilmez (yalnızca pikselleri görür). İncir bir kutuda 0,8 s durağan kalınca
+bilmez (yalnızca pikselleri görür). İncir bir rayda 0,8 s durağan kalınca
 sonucu kaydedilir:
 
 | Metrik | Tanım | Hedef (teklif) |
 |--------|-------|----------------|
-| `recall` | enfekte → şüpheli kutusu / tüm enfekte | ≥ 0,90 |
-| `false_reject_rate` | temiz → şüpheli kutusu / tüm temiz | < 0,05 |
-| `recall_visible_spots` | yalnızca lekesi görünen enfekteler | |
-| `underside_only_caught` | alt yüzde lekeli enfekteler | |
+| `recall` | enfekte → şüpheli ray / tüm enfekte | ≥ 0,90 |
+| `false_reject_rate` | temiz → şüpheli ray / tüm temiz | < 0,05 |
+| `recall_spots_up` | lekesi muayenede yukarı bakan enfekteler (üstten görüş) | |
+| `spots_down_caught` | lekesi mikaya bakan enfekteler (yalnızca alttan görüş) | |
 | `sugar_figs_rejected` | şeker lekeli temiz incirlerden reddedilen | 0 |
 | `throughput_figs_per_min` | dakikadaki incir sayısı | |
-| `lost` | kutu dışına düşen | 0 |
+| `lost` | ray dışına düşen | 0 |
 
 Uygulama tarafındaki karar süresi ve incir başına döngü süresi panelde ve
 `app_data/afla.db` içinde (`decision_ms`, `cycle_ms`) tutulur.
 
 ## Sonuçlar
+
+### İki görüşlü muayene (11 Aralık 2026)
+
+`sim/run.sh --gui --figs 20 --seed 5`, klasik dedektör, UV − karanlık:
+
+| Metrik | Sonuç |
+|---|---|
+| Yakalama oranı (recall) | 100 % (6/6) |
+| Lekesi altta olan enfekteler (alttan görüşle) | 1/1 |
+| Yanlış ret oranı | 0 % (0/14) |
+| Ray dışına düşen | 0 |
+| Verim (incir/dk) | 10,5 |
+
+Verim tek kameralı düzenin 15,7 incir/dk'sından düştü: üstten temiz görünen
+her incir için kol iki kez döner (2 × 0,7 s) ve üç kare daha çekilir.
+20 incir küçük bir örnek; aşağıdaki 60 incirlik karşılaştırma eski
+(tek kameralı) düzene aittir ve yeni düzende yeniden koşulmalıdır.
+
+### Tek kameralı eski düzen (28 Kasım 2026)
 
 `sim/evaluate.sh 60 2026` (28 Kasım 2026, klasik dedektör, YOLO modeli henüz
 yok). Aynı 60 incirlik parti (18 enfekte, 42 temiz, 14'ünde şeker lekesi)
@@ -238,3 +288,8 @@ karelerini ve genel bakış kamerasını (`/afla/sim/overview`) kaydeder.
 - Kamera Gazebo'da gerçek zamanlı render edilir; gerçek USB kameranın
   pozlama gecikmesi `light_settle_ms` ile modellenir, birebir değildir.
 - İncirler basit elipsoid + disk çarpışma geometrisidir.
+- Kamera kolunun çarpışma geometrisi yoktur (yalnızca görseldir); kolun
+  raylara ve tablaya değmediği CAD'de ölçülerek doğrulandı
+  (`hardware/3d/README.md`).
+- Mika saydam bir görseldir; gerçek mikanın yansıması, çizilmesi ve tozu
+  modellenmez.

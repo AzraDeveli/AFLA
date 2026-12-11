@@ -109,6 +109,7 @@ sim/                       Gazebo simülasyonu (yalnızca simulation dalında)
 ├── mcu_sim/               firmware çekirdeğini Gazebo'ya bağlayan MCU simülatörü
 ├── tools/                 incir besleyici + floresans + hakem, anlık görüntü, rapor
 └── run.sh, evaluate.sh    tek komutla Docker içinde çalıştırma ve değerlendirme
+hardware/3d/                mika tabla, kamera kolu, raylar: OpenSCAD kaynağı + STL'ler
 tests/                     firmware (C++) ve uygulama (pytest) testleri
 docs/                      mimari, protokol, donanım, model, kurulum, logo
 ```
@@ -124,6 +125,7 @@ Gazebo, Bridge ↔ TCP, USB kamera ↔ Gazebo kamerası) değişir.
 | [docs/protocol.md](docs/protocol.md) | MCU ↔ Linux Bridge mesajları |
 | [docs/linux-app.md](docs/linux-app.md) | Görüntü işleme, karar kuralı, panel API'si, ayarlar |
 | [docs/hardware.md](docs/hardware.md) | Pin haritası, parçalar, besleme, UV güvenliği |
+| [hardware/3d/README.md](hardware/3d/README.md) | 3D baskı parçaları, baskı ayarları, montaj |
 | [docs/model.md](docs/model.md) | YOLO model biçimi ve girdisi |
 | [docs/deploy-unoq.md](docs/deploy-unoq.md) | Karta kurulum ve doğrulama listesi |
 | [docs/simulation.md](docs/simulation.md) | Gazebo simülasyonu, metrikler, değerlendirme |

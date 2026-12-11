@@ -3,7 +3,7 @@
 UNO Q'da iki işlemci Arduino_RouterBridge (msgpack-RPC) ile konuşur.
 AFLA'nın kullandığı tüm yöntemler burada. Kaynak gerçeği:
 `app/sketch/src/afla/protocol.h` ve `app/python/afla/protocol.py`.
-Protokol sürümü: **1**.
+Protokol sürümü: **2** (v2: `afla_capture` görünüm alır, `ArmMoving` durumu).
 
 ## Yöntemler
 
@@ -25,7 +25,7 @@ kare onayı ve karar zaten cevap beklemez.
 
 | Yöntem | Parametreler | Açıklama |
 |--------|--------------|----------|
-| `afla_capture` | `seq:int, phase:int` | Işık hazır, bir sonraki taze kareyi al |
+| `afla_capture` | `seq:int, phase:int, view:int` | Işık hazır, bir sonraki taze kareyi al. `view`: 0 üst, 1 alt (mikadan) |
 | `afla_sorted` | `seq:int, verdict:int, flags:int` | İncir kutuya düştü. `flags & 1`: zorunlu ret |
 | `afla_event` | `event:int, arg:int` | Bkz. olay tablosu |
 
@@ -48,6 +48,12 @@ sequenceDiagram
     M->>M: UV kapanır
     L->>L: UV − Dark, YOLO, karar
     L-->>M: afla_verdict(seq, Clean | Suspicious)
+    opt üstten Clean
+        M->>M: kol mikanın altına döner (ArmMoving)
+        M->>L: afla_capture(seq, Dark / White / Uv, view=1)
+        L-->>M: afla_frame_done ... afla_verdict(seq, ...)
+        M->>M: kol yukarı döner
+    end
     M->>M: tabla eğilir, düzelir
     M->>L: afla_sorted(seq, verdict, flags)
 ```
@@ -65,7 +71,7 @@ sequenceDiagram
 |---|---|---|---|
 | 0 Idle | 1 Feeding | 2 Settling | 3 Illuminating |
 | 4 AwaitFrame | 5 AwaitVerdict | 6 Sorting | 7 Returning |
-| 8 Fault | | | |
+| 8 Fault | 9 ArmMoving | | |
 
 | Event | arg |
 |-------|-----|
