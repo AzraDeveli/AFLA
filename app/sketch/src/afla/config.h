@@ -14,7 +14,8 @@ struct Config {
   uint32_t feed_timeout_ms = 10000;
   // Belt keeps running this long after the IR sensor sees the fig, so a fig
   // that is still leaning on the belt end is pushed completely onto the tray.
-  uint32_t feed_overrun_ms = 200;
+  // The belt pushes it to the tray centre (under 20 mm of travel at 60 mm/s).
+  uint32_t feed_overrun_ms = 500;
   // Belt stopped -> fig stops rolling on the tray.
   uint32_t settle_ms = 250;
 
@@ -45,9 +46,10 @@ struct Config {
   uint32_t host_timeout_ms = 3000;
 
   // --- tray (servo) -----------------------------------------------------
+  // 55 deg tilt: at 45 deg sticky figs stayed behind the 2 mm side lips.
   int16_t tray_level_deg = 90;
-  int16_t tray_clean_deg = 45;      // tilt towards the clean bin
-  int16_t tray_suspect_deg = 135;   // tilt towards the suspicious bin
+  int16_t tray_clean_deg = 35;      // tilt towards the clean bin
+  int16_t tray_suspect_deg = 145;   // tilt towards the suspicious bin
   uint32_t sort_hold_ms = 500;      // time the tray stays tilted
   uint32_t return_ms = 350;         // time for the tray to level again
   uint8_t sort_retries = 1;         // extra tilts if the fig did not drop
