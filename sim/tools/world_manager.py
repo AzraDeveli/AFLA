@@ -6,7 +6,7 @@
 2. Optics      : emulates BGY fluorescence. While the UV LED is on
                  (/afla/sim/uv), fluorescent spots on infected figs become
                  emissive green-yellow, scaled by UV duty and spot strength.
-3. Judge       : watches where every fig ends up (clean bin, suspicious bin,
+3. Judge       : watches where every fig ends up (clean rail, suspicious rail,
                  lost), compares it with the ground truth and writes
                  sim/results/<run>/figs.csv + summary.json.
 
@@ -38,11 +38,12 @@ from gz.msgs10.stringmsg_pb2 import StringMsg
 from gz.transport13 import Node
 
 # --- geometry (must match sim/worlds/afla_cabin.sdf) -----------------------
-SPAWN_X, SPAWN_Z = -0.40, 0.115
+SPAWN_X, SPAWN_Z = -0.40, 0.265
 SPAWN_CLEAR_X = -0.31          # next fig only when the last one passed this x
-CLEAN_BIN_Y, SUSPECT_BIN_Y = 0.04, -0.04
-BIN_TOP_Z = 0.035
-SETTLE_S = 0.8                 # fig must rest in a bin this long to count
+TRAY_Z = 0.22                  # tray top = axis of the tray hinge and camera arm
+CLEAN_RAIL_Y, SUSPECT_RAIL_Y = 0.06, -0.06
+RAIL_TOP_Z = 0.12              # a fig below this, beyond the rail y, is on that rail
+SETTLE_S = 0.8                 # fig must rest on a rail this long to count
 
 # Fluorescence colour (emissive, before the camera's yellow filter). BGY of
 # aflatoxin-producing Aspergillus peaks near 490-510 nm.
@@ -58,13 +59,13 @@ class Fig:
     strength: str = ""
     spots: int = 0
     sugar: int = 0
-    hidden: bool = False         # spots only on the underside (camera cannot see)
+    hidden: bool = False         # spots only on the underside (top view cannot see them)
     sdf: str = field(default="", repr=False)
     y0: float = 0.0
     yaw: float = 0.0
     t_spawn: float = 0.0
     upside_down: bool = False    # lay upside down on the tray while inspected
-    outcome: str = ""            # "clean_bin", "suspect_bin", "lost"
+    outcome: str = ""            # "clean_rail", "suspect_rail", "lost"
     t_done: float = 0.0
     pos: tuple = (0.0, 0.0, 0.0)
     _since: float = field(default=0.0, repr=False)
@@ -72,9 +73,9 @@ class Fig:
     _tray_flipped: int = field(default=0, repr=False)
 
     @property
-    def spots_seen(self) -> bool:
-        """Were the fluorescent spots facing the camera during inspection?"""
-        return self.infected and (self.hidden == self.upside_down)
+    def spots_down(self) -> bool:
+        """Did the spots face the mica (only the bottom view could see them)?"""
+        return self.infected and (self.hidden != self.upside_down)
     _where: str = field(default="", repr=False)
 
 
@@ -106,7 +107,7 @@ def fig_sdf(fig: Fig, rng: random.Random) -> str:
     spots = []
     for i in range(fig.spots):
         # Underside spots stay near the centre so the body hides them from the
-        # camera above (spots near the rim would peek out of the silhouette).
+        # top view (spots near the rim would peek out of the silhouette).
         x, y, z = surface_point(0.35 if fig.hidden else 0.65, bottom=fig.hidden)
         r = rng.uniform(0.0022, 0.0038)
         if fig.hidden:
@@ -235,7 +236,7 @@ class WorldManager:
                     continue
                 fig.pos = (p.position.x, p.position.y, p.position.z)
                 x, y, z = fig.pos
-                if abs(x) < 0.04 and abs(y) < 0.04 and z < 0.09:
+                if abs(x) < 0.04 and abs(y) < 0.04 and TRAY_Z - 0.01 < z < TRAY_Z + 0.02:
                     # on the (level) tray: which face points up?
                     q = p.orientation
                     up_z = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)  # body z-axis, world z part
@@ -243,10 +244,10 @@ class WorldManager:
                     fig._tray_flipped += up_z < 0
                     fig.upside_down = fig._tray_flipped * 2 > fig._tray_samples
                 where = ""
-                if z < BIN_TOP_Z and y > CLEAN_BIN_Y:
-                    where = "clean_bin"
-                elif z < BIN_TOP_Z and y < SUSPECT_BIN_Y:
-                    where = "suspect_bin"
+                if z < RAIL_TOP_Z and y > CLEAN_RAIL_Y:
+                    where = "clean_rail"
+                elif z < RAIL_TOP_Z and y < SUSPECT_RAIL_Y:
+                    where = "suspect_rail"
                 elif z < -0.05 or abs(x) > 0.5 or abs(y) > 0.3:
                     where = "lost"
                 if where != fig._where:
@@ -266,19 +267,19 @@ class WorldManager:
     # --- results ----------------------------------------------------------
     def summary(self) -> dict:
         done = self.finished()
-        tp = sum(f.infected and f.outcome == "suspect_bin" for f in done)
-        fn = sum(f.infected and f.outcome == "clean_bin" for f in done)
-        fp = sum(not f.infected and f.outcome == "suspect_bin" for f in done)
-        tn = sum(not f.infected and f.outcome == "clean_bin" for f in done)
+        tp = sum(f.infected and f.outcome == "suspect_rail" for f in done)
+        fn = sum(f.infected and f.outcome == "clean_rail" for f in done)
+        fp = sum(not f.infected and f.outcome == "suspect_rail" for f in done)
+        tn = sum(not f.infected and f.outcome == "clean_rail" for f in done)
         lost = sum(f.outcome == "lost" for f in done)
         sugar = [f for f in done if f.sugar]
-        hidden = [f for f in done if f.infected and not f.spots_seen and f.outcome != "lost"]
-        visible_inf = [f for f in done if f.spots_seen and f.outcome != "lost"]
+        down = [f for f in done if f.spots_down and f.outcome != "lost"]
+        up = [f for f in done if f.infected and not f.spots_down and f.outcome != "lost"]
         by_strength = {}
         for s in STRENGTHS:
             grp = [f for f in done if f.infected and f.strength == s and f.outcome != "lost"]
             if grp:
-                by_strength[s] = round(sum(f.outcome == "suspect_bin" for f in grp) / len(grp), 3)
+                by_strength[s] = round(sum(f.outcome == "suspect_rail" for f in grp) / len(grp), 3)
         elapsed = (max((f.t_done for f in done), default=0) - min(
             (f.t_spawn for f in self.figs.values()), default=0)) or 1
         return {
@@ -288,11 +289,12 @@ class WorldManager:
             "clean_rejected": fp, "clean_passed": tn, "lost": lost,
             "recall": round(tp / (tp + fn), 3) if tp + fn else None,
             "false_reject_rate": round(fp / (fp + tn), 3) if fp + tn else None,
-            "recall_spots_seen": round(sum(f.outcome == "suspect_bin" for f in visible_inf)
-                                          / len(visible_inf), 3) if visible_inf else None,
-            "spots_not_facing_camera_caught": f"{sum(f.outcome == 'suspect_bin' for f in hidden)}/{len(hidden)}",
+            # spots facing up are seen by the top view, facing down only through the mica
+            "recall_spots_up": round(sum(f.outcome == "suspect_rail" for f in up)
+                                        / len(up), 3) if up else None,
+            "spots_down_caught": f"{sum(f.outcome == 'suspect_rail' for f in down)}/{len(down)}",
             "figs_upside_down": sum(f.upside_down for f in done),
-            "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_bin' for f in sugar)}/{len(sugar)}",
+            "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_rail' for f in sugar)}/{len(sugar)}",
             "recall_by_strength": by_strength,
             "throughput_figs_per_min": round(len(done) / elapsed * 60, 1),
             "targets": {"recall": ">= 0.90", "false_reject_rate": "< 0.05"},
@@ -305,10 +307,10 @@ class WorldManager:
         with open(self.out / "figs.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["name", "infected", "strength", "spots", "underside", "upside_down",
-                        "spots_seen", "sugar", "outcome", "t_spawn_s", "t_done_s"])
+                        "spots_down", "sugar", "outcome", "t_spawn_s", "t_done_s"])
             for f in sorted(self.figs.values(), key=lambda f: f.name):
                 w.writerow([f.name, int(f.infected), f.strength, f.spots, int(f.hidden),
-                            int(f.upside_down), int(f.spots_seen), f.sugar, f.outcome,
+                            int(f.upside_down), int(f.spots_down), f.sugar, f.outcome,
                             round(f.t_spawn, 2), round(f.t_done, 2)])
         (self.out / "summary.json").write_text(json.dumps(s, indent=2))
         return s
@@ -336,7 +338,7 @@ class WorldManager:
             for f in self.finished():
                 if f.name not in removed:
                     removed.add(f.name)
-                    ok = "OK " if (f.outcome == "suspect_bin") == f.infected else "ERR"
+                    ok = "OK " if (f.outcome == "suspect_rail") == f.infected else "ERR"
                     print(f"[world] {ok} {f.name} infected={int(f.infected)} -> {f.outcome}", flush=True)
                     if not self.args.keep:
                         threading.Timer(2.0, self.remove, args=(f,)).start()
@@ -364,7 +366,8 @@ def main() -> int:
     ap.add_argument("--infected", type=float, default=0.3, help="share of fluorescent figs")
     ap.add_argument("--sugar", type=float, default=0.25, help="share of clean figs with sugar spots")
     ap.add_argument("--hidden", type=float, default=0.1,
-                    help="share of infected figs whose spots are only on the underside")
+                    help="share of infected figs whose spots are only on the underside "
+                         "(seen only by the bottom view through the mica)")
     ap.add_argument("--queue", type=int, default=3, help="max figs on the belt at once")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--keep", action="store_true", help="do not delete sorted figs")

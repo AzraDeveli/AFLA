@@ -18,11 +18,13 @@ uint32_t wallMs() {
 GzHal::GzHal(const GzHalConfig& cfg) : cfg_(cfg) {
   // Light geometry must match sim/worlds/afla_cabin.sdf: light_config
   // replaces the whole light, so pose / direction / colour are re-sent.
-  white_spec_ = {"white_led", {0, 0.035, 0.26}, {0, -0.13, -1}, {1, 1, 1}};
-  uv_spec_ = {"uv_led", {0, -0.035, 0.26}, {0, 0.13, -1}, {0.35, 0.05, 0.85}};
+  // Both LEDs ride on the camera arm: pose and direction are in its frame.
+  white_spec_ = {"white_led", {0.028, 0, 0.097}, {-0.28, 0, -1}, {1, 1, 1}};
+  uv_spec_ = {"uv_led", {-0.028, 0, 0.097}, {0.28, 0, -1}, {0.35, 0.05, 0.85}};
 
   belt_pub_ = node_.Advertise<gz::msgs::Double>("/model/conveyor/link/belt/track_cmd_vel");
   tray_pub_ = node_.Advertise<gz::msgs::Double>("/model/tray/joint/hinge/0/cmd_pos");
+  arm_pub_ = node_.Advertise<gz::msgs::Double>("/model/camera_arm/joint/swing/0/cmd_pos");
   white_pub_ = node_.Advertise<gz::msgs::Double>("/afla/sim/white");
   uv_pub_ = node_.Advertise<gz::msgs::Double>("/afla/sim/uv");
 
@@ -81,8 +83,8 @@ void GzHal::sendLight(const LightSpec& s, double intensity) {
   m.set_range(1.0);
   m.set_attenuation_constant(0.6);
   m.set_attenuation_linear(0.2);
-  m.set_spot_inner_angle(0.5);
-  m.set_spot_outer_angle(0.9);
+  m.set_spot_inner_angle(0.6);
+  m.set_spot_outer_angle(1.1);
   m.set_spot_falloff(1.0);
   m.set_cast_shadows(false);
   m.set_intensity(intensity);
@@ -121,21 +123,35 @@ void GzHal::publishTray() {
   tray_pub_.Publish(m);
 }
 
+void GzHal::publishArm() {
+  gz::msgs::Double m;
+  m.set_data(arm_deg_ * kPi / 180.0);  // +x axis: swings through -y
+  arm_pub_.Publish(m);
+}
+
+static double slew(double cur, double target, double step) {
+  const double err = target - cur;
+  return std::fabs(err) <= step ? target : cur + (err > 0 ? step : -step);
+}
+
 void GzHal::update() {
   const uint32_t now = nowMs();
   const double dt = (now - last_update_ms_) / 1000.0;
   last_update_ms_ = now;
   // Servo slew towards the commanded angle.
   if (tray_deg_ != tray_target_deg_ && dt > 0 && dt < 1.0) {
-    const double step = cfg_.servo_deg_per_s * dt;
-    const double err = tray_target_deg_ - tray_deg_;
-    tray_deg_ = std::fabs(err) <= step ? tray_target_deg_ : tray_deg_ + (err > 0 ? step : -step);
+    tray_deg_ = slew(tray_deg_, tray_target_deg_, cfg_.servo_deg_per_s * dt);
     publishTray();
+  }
+  if (arm_deg_ != arm_target_deg_ && dt > 0 && dt < 1.0) {
+    arm_deg_ = slew(arm_deg_, arm_target_deg_, cfg_.servo_deg_per_s * dt);
+    publishArm();
   }
   // Periodic refresh so late-joining subscribers get the current command.
   if (now - last_refresh_ms_ >= 200) {
     last_refresh_ms_ = now;
     publishTray();
+    publishArm();
     gz::msgs::Double m;
     m.set_data(belt_on_ ? cfg_.belt_speed : 0.0);
     belt_pub_.Publish(m);

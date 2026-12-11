@@ -26,8 +26,8 @@ volatile std::sig_atomic_t g_stop = 0;
 class TcpLink : public HostLink {
  public:
   explicit TcpLink(TcpBridge& b) : b_(b) {}
-  void requestFrame(uint32_t seq, Phase phase) override {
-    b_.notify(AFLA_RPC_CAPTURE, {seq, static_cast<int64_t>(phase)});
+  void requestFrame(uint32_t seq, Phase phase, View view) override {
+    b_.notify(AFLA_RPC_CAPTURE, {seq, static_cast<int64_t>(phase), static_cast<int64_t>(view)});
   }
   void reportSorted(uint32_t seq, Verdict v, uint8_t flags) override {
     std::printf("[mcu] fig #%u -> %s%s\n", seq, toString(v), (flags & kSortForced) ? " (forced)" : "");
