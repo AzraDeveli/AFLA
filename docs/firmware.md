@@ -72,7 +72,7 @@ geçilir (diyagramda sadeleştirmek için çizilmedi).
 
 | Adım | Süre |
 |------|------|
-| Bant ek sürüşü (`feed_overrun_ms`) | 200 ms |
+| Bant ek sürüşü (`feed_overrun_ms`) | 500 ms |
 | Durulma (`settle_ms`) | 250 ms |
 | 3 faz × (ışık oturması 80 ms + kare alma ~30 ms) | ~330 ms |
 | Model çıkarımı (Linux) | ~150 ms (hedef) |
@@ -86,8 +86,8 @@ geçilir (diyagramda sadeleştirmek için çizilmedi).
 
 IR sensör inciri, incir bant ucundan tablaya düşerken görür. Bant o anda
 durursa incir bant köşesine yaslanmış kalabilir (simülasyonda tam olarak bu
-gözlendi). Bant 200 ms daha dönerek inciri tamamen tablaya iter. Arkadaki
-incir en az 9 cm geride olduğundan (0,06 m/s × 0,2 s = 1,2 cm) tablaya ikinci
+gözlendi). Bant 500 ms daha dönerek inciri tablanın ortasına iter. Arkadaki
+incir en az 9 cm geride olduğundan (0,06 m/s × 0,5 s = 3 cm) tablaya ikinci
 incir düşmez.
 
 ### Neden `light_settle_ms = 80`?

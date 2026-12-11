@@ -91,9 +91,9 @@ flowchart LR
 | L298N + DC motor + bant | `TrackController` yüzey hızı, 0,06 m/s |
 | MG996R (tabla) | Eklem konum kontrolcüsü, 350°/s dönüş hızı sınırıyla |
 | MG996R (kamera kolu) | Tabla menteşesiyle eş eksenli eklem, aynı hız sınırı; 0° üst, 180° alt |
-| Mika tabla | Gri çerçeve + saydam görsel (72 × 64 mm pencere), 18 mm stoper, ray tarafında 2 mm rampalı çıkıntı |
+| Mika tabla | Gri çerçeve + saydam görsel (42 × 64 mm pencere), 18 mm stoper, ray tarafında 2 mm rampalı çıkıntı |
 | Sağ / sol raylar | Çatı biçimli ayırıcı, sırtı eksenden 135 mm aşağıda |
-| E18-D80NK IR | +y üstünde sabit, tablaya 42° eğik 7×3 ışınlı `gpu_lidar`, 2 tarama debounce |
+| E18-D80NK IR | +y üstünde sabit, bant ucunun hemen ilerisine 42° eğik 7×3 ışınlı `gpu_lidar`, 2 tarama debounce |
 | Kapak switch / acil stop | `/afla/sim/lid_closed`, `/afla/sim/estop` konuları |
 | USB kamera + sarı filtre | Gazebo kamera + `GzCamera` içinde kanal geçirgenliği |
 | 365 nm LED + floresans | Mor ışık + leke görsellerinin emissive rengi (UV açıkken) |
@@ -154,7 +154,14 @@ Simülasyonda bu tasarımdan çıkan dersler:
   algılanmadı, bant ikinci inciri de tablaya itti.
 - **Kameranın uzun kenarı bant yönünde olmalı.** Aksi hâlde kenarda duran
   incirin bir kısmı kadraj dışında kalıyor ve leke kaçıyordu.
-- **Mika penceresi bant yönünde geniş.** Çerçeve bant tarafında 4 mm; 8 mm
+- **İncir tablanın ortasında durmalı (12 Aralık 2026).** Bant ucu tabla
+  ortasından 45 mm uzaktayken incir ortadan ~3 cm geride, çerçevenin üstünde
+  duruyordu. Bandın ittiği incir her zaman bant ucunun ~17 mm ilerisinde
+  kalıyor; bu, tabla sürtünmesi 0,25 ya da 0,7 iken aynı. Bant ucu ortaya
+  18 mm'ye getirildi, tabla bant yönünde kısaltıldı. İncir artık ortadan
+  en fazla 5 mm sapıyor (`rest_x_mm_min_mean_max`). Enine sapma (±9 mm)
+  incirin banda bırakıldığı yerden gelir.
+- **Çerçeve bant tarafında ince (3 mm).** İlk düzende çerçeve 8 mm
   iken kenardaki incirin altı opak çerçevenin üstüne geliyordu.
 
 ## Fiziksel modelden çıkan dersler
@@ -179,8 +186,8 @@ gösterdi:
   | 0,7 | 0 | 5 | 0 |
   | 0,85 | 0 | 12 | 0 |
 
-  Firmware hâlâ 45° kullanıyor. Gerçek incir tablada kalırsa
-  `tray_clean_deg` / `tray_suspect_deg` 35 / 145 yapılmalıdır.
+  Bu yüzden tabla 55° eğilir (`tray_clean_deg` / `tray_suspect_deg` =
+  35 / 145).
 - **Bant ek sürüşü.** IR inciri bant ucundan düşerken görür. Bant hemen
   durursa incir bant köşesinde asılı kalır. Firmware'deki `feed_overrun_ms`
   (200 ms) bu yüzden eklendi.
@@ -237,6 +244,10 @@ her incir için kol iki kez döner (2 × 0,7 s) ve üç kare daha çekilir.
 Yükseltilmiş tabla kenarları ve gerçekçi incir modeliyle aynı parti yeniden
 koşuldu (12 Aralık 2026): yine 6/6 yakalama, 0/14 yanlış ret, 0 düşen,
 11,1 incir/dk.
+
+İncir ortada, tabla eğimi 55° (12 Aralık 2026),
+`sim/run.sh --gui --figs 60 --seed 11 --hidden 0.4`: 18/18 yakalama (lekesi
+altta olan 4/4), 0/42 yanlış ret, 0 düşen, 9,9 incir/dk.
 
 ### Tek kameralı eski düzen (28 Kasım 2026)
 
