@@ -34,7 +34,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 
 | Dosya | Adet | Ölçü (mm) | Malzeme ≈ | Destek | Not |
 |---|---|---|---|---|---|
-| `tray_frame.stl` | 1 | 100 × 80 × 18 | 24 cm³ | Yok | Açık gri bas: dedektör tablayı çerçevenin gri rengiyle bulur. Üst yüz yukarı. |
+| `tray_frame.stl` | 1 | 100 × 80 × 24 | 25 cm³ | Yok | Açık gri bas: dedektör tablayı çerçevenin gri rengiyle bulur. Üst yüz yukarı. Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
 | `camera_arm.stl` | 1 | 167 × 134 × 26 | 69 cm³ | Yok | Yan yatık basılır; göbek deliği yatay. %40 dolgu, 4 duvar. |
 | `camera_head.stl` | 1 | 90 × 40 × 14 | 23 cm³ | Yok | Ters basılır, LED takozları yukarı bakar. Mat siyah. |
 | `arm_gear.stl` | 1 | Ø48 × 8 | 11 cm³ | Yok | 30 diş, modül 1,5. %100 dolgu. |
@@ -103,6 +103,8 @@ incirlerin duvara yaslandığı görüldü (`docs/simulation.md`).
 
 - Parçalar henüz basılıp birleştirilmedi; ölçüler simülasyon ve CAD
   kontrolüyle doğrulandı.
+- Tablanın yan çıkıntıları gerçek incirle denenmedi. Simülasyonda 45° eğimde
+  sürtünme 0,7'yi geçince inciri tutmaya başlıyor (`docs/simulation.md`).
 - MG996R klonlarının gövde ve kulak ölçüleri farklılık gösterir. Baskıdan
   önce `SERVO_*` ve `HORN_PCD` değerlerini kumpasla ölçüp `afla.scad`'de
   güncelleyin.

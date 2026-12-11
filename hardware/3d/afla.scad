@@ -29,7 +29,9 @@ WINDOW = [72, 64];    // clear opening under the mica (x: 4 mm frame, figs
                       // detector finds the tray by)
 MICA = [76, 68];      // mica sheet 76 x 68 x 0.5 mm, glued into a pocket
 MICA_POCKET = 0.8;
-STOPPER_H = 12;       // stopper wall at the +x edge, above the tray top
+STOPPER_H = 18;       // stopper wall at the +x edge, above the tray top
+LIP_H = 2;            // lips on the two rail sides: keep a fig from rolling off,
+LIP_RUN = 5.5;        // ramped 20 deg inwards so a tilted fig still slides out
 SHAFT_D = 8;          // steel or aluminium rod, tray hinge
 SHAFT_CLR = 8.4;      // printed bore for the rod (rotating)
 SHAFT_FIT = 8.15;     // printed bore for the rod (fixed with a grub screw)
@@ -112,8 +114,12 @@ module servo_ear_holes(x0, x1, dir = 1) {
 module tray_frame() {
   difference() {
     union() {
-      box([-TRAY / 2, TRAY / 2], [-TRAY / 2, TRAY / 2], [-TRAY_T, 0]);
-      box([TRAY / 2 - 6, TRAY / 2 + 6], [-TRAY / 2, TRAY / 2], [0, STOPPER_H]);  // stopper
+      box([-TRAY / 2, TRAY / 2 + 6], [-TRAY / 2, TRAY / 2], [-TRAY_T, 0]);
+      box([TRAY / 2, TRAY / 2 + 6], [-TRAY / 2, TRAY / 2], [-e, STOPPER_H]);  // stopper, clear of the mica
+      for (s = [-1, 1]) hull() {                                              // side lips
+        box([-TRAY / 2, TRAY / 2 + e], s > 0 ? [TRAY / 2 - LIP_RUN, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + LIP_RUN], [-1, 0]);
+        box([-TRAY / 2, TRAY / 2 + e], s > 0 ? [TRAY / 2 - e, TRAY / 2] : [-TRAY / 2, -TRAY / 2 + e], [-1, LIP_H]);
+      }
       // hinge boss, flat bottom flush with the frame
       intersection() {
         xcyl(18, TRAY / 2, 60);
