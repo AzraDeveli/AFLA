@@ -74,6 +74,7 @@ class Fig:
     outcome: str = ""            # "clean_rail", "suspect_rail", "lost"
     t_done: float = 0.0
     pos: tuple = (0.0, 0.0, 0.0)
+    tray_pos: tuple | None = None  # last resting place on the level tray (x, y)
     _since: float = field(default=0.0, repr=False)
     _tray_samples: int = field(default=0, repr=False)
     _tray_flipped: int = field(default=0, repr=False)
@@ -83,6 +84,11 @@ class Fig:
         """Did the spots face the mica (only the bottom view could see them)?"""
         return self.infected and (self.hidden != self.upside_down)
     _where: str = field(default="", repr=False)
+
+
+def _mean(values) -> float:
+    values = list(values)
+    return sum(values) / len(values)
 
 
 def fig_sdf(fig: Fig, rng: random.Random, meshes: Path, seed: int) -> str:
@@ -251,12 +257,14 @@ class WorldManager:
                 fig = self.figs.get(p.name)
                 if fig is None or fig.outcome:
                     continue
-                fig.pos = (p.position.x, p.position.y, p.position.z)
+                last, fig.pos = fig.pos, (p.position.x, p.position.y, p.position.z)
                 x, y, z = fig.pos
                 if abs(x) < 0.04 and abs(y) < 0.04 and TRAY_Z - 0.01 < z < TRAY_Z + 0.02:
                     # on the (level) tray: which face points up?
                     q = p.orientation
                     up_z = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)  # body z-axis, world z part
+                    if math.dist(last, fig.pos) < 2e-5:
+                        fig.tray_pos = (x, y)
                     fig._tray_samples += 1
                     fig._tray_flipped += up_z < 0
                     fig.upside_down = fig._tray_flipped * 2 > fig._tray_samples
@@ -297,6 +305,7 @@ class WorldManager:
             grp = [f for f in done if f.infected and f.strength == s and f.outcome != "lost"]
             if grp:
                 by_strength[s] = round(sum(f.outcome == "suspect_rail" for f in grp) / len(grp), 3)
+        rest = [f.tray_pos for f in done if f.tray_pos]
         elapsed = (max((f.t_done for f in done), default=0) - min(
             (f.t_spawn for f in self.figs.values()), default=0)) or 1
         return {
@@ -313,6 +322,9 @@ class WorldManager:
             "figs_upside_down": sum(f.upside_down for f in done),
             "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_rail' for f in sugar)}/{len(sugar)}",
             "recall_by_strength": by_strength,
+            # 0 = tray centre; x along the belt, y across it
+            "rest_x_mm_min_mean_max": [round(k(p[0] for p in rest) * 1000, 1) for k in (min, _mean, max)] if rest else None,
+            "rest_y_mm_min_mean_max": [round(k(p[1] for p in rest) * 1000, 1) for k in (min, _mean, max)] if rest else None,
             "throughput_figs_per_min": round(len(done) / elapsed * 60, 1),
             "targets": {"recall": ">= 0.90", "false_reject_rate": "< 0.05"},
             "seed": self.args.seed,
@@ -324,10 +336,11 @@ class WorldManager:
         with open(self.out / "figs.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["name", "infected", "strength", "spots", "underside", "upside_down",
-                        "spots_down", "sugar", "outcome", "t_spawn_s", "t_done_s"])
+                        "spots_down", "sugar", "tray_x_mm", "tray_y_mm", "outcome", "t_spawn_s", "t_done_s"])
             for f in sorted(self.figs.values(), key=lambda f: f.name):
                 w.writerow([f.name, int(f.infected), f.strength, f.spots, int(f.hidden),
-                            int(f.upside_down), int(f.spots_down), f.sugar, f.outcome,
+                            int(f.upside_down), int(f.spots_down), f.sugar,
+                            *(round(v * 1000, 1) for v in f.tray_pos or (math.nan, math.nan)), f.outcome,
                             round(f.t_spawn, 2), round(f.t_done, 2)])
         (self.out / "summary.json").write_text(json.dumps(s, indent=2))
         return s

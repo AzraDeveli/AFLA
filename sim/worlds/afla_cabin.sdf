@@ -4,10 +4,11 @@
 
   Layout (metres, z up). ZT = 0.22 is the tray top and the common axis of
   the tray hinge and the camera arm (both along x, at y = 0).
-    belt     : x -0.43 .. -0.045, top at z = 0.236 (1.6 cm above the tray),
-               moves figs towards +x
-    tray     : 8 x 8 cm printed frame with a clear mica window (7.2 x 6.4 cm:
-               4 mm frame across the belt, figs often stop at the belt edge),
+    belt     : x -0.43 .. -0.018, top at z = 0.230 (1 cm above the tray),
+               moves figs towards +x and pushes them off its end: they stop
+               ~17 mm past it, at the tray centre. Side guides end at -0.045.
+    tray     : printed frame (x -0.0165 .. 0.04, 8 cm wide) with a clear mica
+               window (4.2 x 6.4 cm),
                hinge along x; servo 90 deg = level,
                < 90 deg tilts towards +y (clean rail),
                > 90 deg tilts towards -y (suspicious rail)
@@ -17,7 +18,7 @@
                through -y). Radius 0.10 m. Topic of the joint:
                /model/camera_arm/joint/swing/0/cmd_pos (rad)
     IR       : E18-D80NK fixed above the +y side (the arm never sweeps it),
-               aimed at the tray centre at 42 deg (/afla/ir)
+               aimed at 42 deg just past the belt end (/afla/ir)
     rails    : a roof-shaped splitter under the tray; its two slopes carry
                figs to y = +-0.20 (clean +y, suspicious -y). Its ridge stays
                outside the circle swept by the camera head.
@@ -174,18 +175,18 @@
     <model name="conveyor">
       <static>true</static>
       <link name="belt">
-        <pose>-0.2375 0 0.226 0 0 0</pose>
+        <pose>-0.224 0 0.22 0 0 0</pose>
         <collision name="belt_col">
-          <geometry><box><size>0.385 0.06 0.02</size></box></geometry>
+          <geometry><box><size>0.412 0.06 0.02</size></box></geometry>
           <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
         </collision>
         <visual name="belt_vis">
-          <geometry><box><size>0.385 0.06 0.02</size></box></geometry>
+          <geometry><box><size>0.412 0.06 0.02</size></box></geometry>
           <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse></material>
         </visual>
       </link>
       <link name="rails">
-        <pose>-0.2375 0 0.246 0 0 0</pose>
+        <pose>-0.2375 0 0.24 0 0 0</pose>
         <collision name="rail_l_col">
           <pose>0 0.034 0 0 0 0</pose>
           <geometry><box><size>0.385 0.008 0.03</size></box></geometry>
@@ -230,36 +231,37 @@
           <inertia><ixx>0.00007</ixx><iyy>0.00007</iyy><izz>0.00013</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
         </inertial>
         <collision name="plate_col">
-          <geometry><box><size>0.08 0.08 0.006</size></box></geometry>
+          <pose>0.01175 0 0 0 0 0</pose>
+          <geometry><box><size>0.0565 0.08 0.006</size></box></geometry>
           <surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface>
         </collision>
         <!-- printed frame: light grey food-grade PETG, the detector finds the tray by it -->
-        <visual name="rim_xp"><pose>0.038 0 0 0 0 0</pose><geometry><box><size>0.004 0.08 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
-        <visual name="rim_xn"><pose>-0.038 0 0 0 0 0</pose><geometry><box><size>0.004 0.08 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
-        <visual name="rim_yp"><pose>0 0.036 0 0 0 0</pose><geometry><box><size>0.072 0.008 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
-        <visual name="rim_yn"><pose>0 -0.036 0 0 0 0</pose><geometry><box><size>0.072 0.008 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
-        <!-- 0.5 mm clear mica sheet (76 x 68 mm, 72 x 64 visible), flush with the top of the frame -->
+        <visual name="rim_xp"><pose>0.03425 0 0 0 0 0</pose><geometry><box><size>0.0115 0.08 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <visual name="rim_xn"><pose>-0.015 0 0 0 0 0</pose><geometry><box><size>0.003 0.08 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <visual name="rim_yp"><pose>0.0075 0.036 0 0 0 0</pose><geometry><box><size>0.042 0.008 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <visual name="rim_yn"><pose>0.0075 -0.036 0 0 0 0</pose><geometry><box><size>0.042 0.008 0.006</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <!-- 0.5 mm clear mica sheet (45 x 68 mm, 42 x 64 visible), flush with the top of the frame -->
         <visual name="mica">
-          <pose>0 0 0.0025 0 0 0</pose>
-          <geometry><box><size>0.072 0.064 0.001</size></box></geometry>
+          <pose>0.0075 0 0.0025 0 0 0</pose>
+          <geometry><box><size>0.042 0.064 0.001</size></box></geometry>
           <material><ambient>0.5 0.48 0.42 1</ambient><diffuse>0.6 0.58 0.5 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>
           <transparency>0.9</transparency>
         </visual>
         <collision name="stopper_col">
-          <pose>0.043 0 0.012 0 0 0</pose>
+          <pose>0.037 0 0.012 0 0 0</pose>
           <geometry><box><size>0.006 0.08 0.018</size></box></geometry>
           <surface><friction><ode><mu>0.1</mu><mu2>0.1</mu2></ode></friction></surface>
         </collision>
         <visual name="stopper_vis">
-          <pose>0.043 0 0.012 0 0 0</pose>
+          <pose>0.037 0 0.012 0 0 0</pose>
           <geometry><box><size>0.006 0.08 0.018</size></box></geometry>
           <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
         </visual>
         <!-- 2 mm lips on the rail sides, ramped 20 deg inwards (from y = 34.5 to 40 mm) -->
-        <collision name="lip_yp_col"><pose>0 0.03759 0.00306 0.3488 0 0</pose><geometry><box><size>0.08 0.00585 0.002</size></box></geometry><surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface></collision>
-        <visual name="lip_yp"><pose>0 0.03759 0.00306 0.3488 0 0</pose><geometry><box><size>0.08 0.00585 0.002</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
-        <collision name="lip_yn_col"><pose>0 -0.03759 0.00306 -0.3488 0 0</pose><geometry><box><size>0.08 0.00585 0.002</size></box></geometry><surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface></collision>
-        <visual name="lip_yn"><pose>0 -0.03759 0.00306 -0.3488 0 0</pose><geometry><box><size>0.08 0.00585 0.002</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <collision name="lip_yp_col"><pose>0.00875 0.03759 0.00306 0.3488 0 0</pose><geometry><box><size>0.0505 0.00585 0.002</size></box></geometry><surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface></collision>
+        <visual name="lip_yp"><pose>0.00875 0.03759 0.00306 0.3488 0 0</pose><geometry><box><size>0.0505 0.00585 0.002</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
+        <collision name="lip_yn_col"><pose>0.00875 -0.03759 0.00306 -0.3488 0 0</pose><geometry><box><size>0.0505 0.00585 0.002</size></box></geometry><surface><friction><ode><mu>0.25</mu><mu2>0.25</mu2></ode></friction></surface></collision>
+        <visual name="lip_yn"><pose>0.00875 -0.03759 0.00306 -0.3488 0 0</pose><geometry><box><size>0.0505 0.00585 0.002</size></box></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.62 0.64 0.66 1</diffuse></material></visual>
         <!-- hinge shaft to the servo on the post (+x) -->
         <visual name="shaft"><pose>0.085 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.004</radius><length>0.09</length></cylinder></geometry><material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
       </link>
@@ -375,11 +377,12 @@
     </model>
 
     <!-- E18-D80NK: fixed on a bracket of the post, in the quarter the arm
-         never sweeps (+y, above the tray), looking at the tray centre. The
-         7 rays across x cover the whole tray length; 3 rays in elevation. -->
+         never sweeps (+y, above the tray), looking just past the
+         belt end (narrow, so no ray hits the belt): it sees the nose of a fig
+         before the belt lets go of it. 7 rays across x, 3 in elevation. -->
     <model name="ir_sensor">
       <static>true</static>
-      <pose>-0.005 0.06 0.28 0 0.733 -1.5708</pose>
+      <pose>0.008 0.06 0.28 0 0.733 -1.5708</pose>
       <link name="ir">
         <visual name="body"><pose>-0.03 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.009</radius><length>0.045</length></cylinder></geometry>
           <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
@@ -389,7 +392,7 @@
           <always_on>true</always_on>
           <lidar>
             <scan>
-              <horizontal><samples>7</samples><resolution>1</resolution><min_angle>-0.25</min_angle><max_angle>0.25</max_angle></horizontal>
+              <horizontal><samples>7</samples><resolution>1</resolution><min_angle>-0.13</min_angle><max_angle>0.13</max_angle></horizontal>
               <vertical><samples>3</samples><resolution>1</resolution><min_angle>-0.08</min_angle><max_angle>0.08</max_angle></vertical>
             </scan>
             <range><min>0.02</min><max>0.5</max><resolution>0.001</resolution></range>
