@@ -91,13 +91,23 @@ flowchart LR
 | L298N + DC motor + bant | `TrackController` yüzey hızı, 0,06 m/s |
 | MG996R (tabla) | Eklem konum kontrolcüsü, 350°/s dönüş hızı sınırıyla |
 | MG996R (kamera kolu) | Tabla menteşesiyle eş eksenli eklem, aynı hız sınırı; 0° üst, 180° alt |
-| Mika tabla | Gri çerçeve + saydam görsel (72 × 64 mm pencere) |
+| Mika tabla | Gri çerçeve + saydam görsel (72 × 64 mm pencere), 18 mm stoper, ray tarafında 2 mm rampalı çıkıntı |
 | Sağ / sol raylar | Çatı biçimli ayırıcı, sırtı eksenden 135 mm aşağıda |
 | E18-D80NK IR | +y üstünde sabit, tablaya 42° eğik 7×3 ışınlı `gpu_lidar`, 2 tarama debounce |
 | Kapak switch / acil stop | `/afla/sim/lid_closed`, `/afla/sim/estop` konuları |
 | USB kamera + sarı filtre | Gazebo kamera + `GzCamera` içinde kanal geçirgenliği |
 | 365 nm LED + floresans | Mor ışık + leke görsellerinin emissive rengi (UV açıkken) |
 | Kabine sızan ortam ışığı | Sürekli yanan yeşilimsi `ambient_leak` spot ışığı |
+
+## İncir modeli
+
+![Simülasyondaki kuru incirler](images/sim_figs.jpg)
+
+`sim/tools/fig_mesh.py` her incir için ayrı bir mesh ve doku üretir: basık
+gövde, sap ucu, saptan ostiole uzanan kıvrımlar, kıvrım içlerinde koyulaşan
+kabuk ve şeker tozu. Aynı `--seed` aynı partiyi verir. Çarpışma şekli basit
+elipsoittir, yani kıvrımlar fiziği etkilemez. Floresan leke, kabuğun
+yüzeyini izleyen düzensiz bir yamadır; şeker lekesi dokuya işlenir.
 
 ## Floresans nasıl taklit ediliyor?
 
@@ -154,7 +164,23 @@ gösterdi:
 
 - **Düşme yüksekliği ve tabla kenarı.** Bant ucu tabladan 2,6 cm yüksekte ve
   durdurucu duvar 3 cm iken incirler duvara eğik yaslanıp kalıyordu. Düşüş
-  1,6 cm'ye, duvar 12 mm'lik alçak bir kenara indirildi.
+  1,6 cm'ye, duvar 12 mm'lik alçak bir kenara indirildi. Duvar sonradan
+  18 mm yapıldı (aşağıdaki test): 1,6 cm düşüşte yaslanan incir eğimde
+  yine kurtuluyor.
+- **Tabla kenarı ve sürtünme (12 Aralık 2026).** Ray tarafındaki 2 mm'lik
+  çıkıntı (20° rampa) incirin yuvarlanmasını önlemek içindir. İncirler
+  stopere ve yan kenarlara eğik bırakılıp tabla eğildi; 40 bırakmada tablada
+  takılı kalan incir sayısı:
+
+  | Tabla sürtünmesi | Düz kenar, 12 mm, 45° | Çıkıntılı, 18 mm, 45° | Çıkıntılı, 18 mm, 55° |
+  |---|---|---|---|
+  | 0,25 (dünya dosyası) | 0 | 0 | – |
+  | 0,5 | 0 | 0 | – |
+  | 0,7 | 0 | 5 | 0 |
+  | 0,85 | 0 | 12 | 0 |
+
+  Firmware hâlâ 45° kullanıyor. Gerçek incir tablada kalırsa
+  `tray_clean_deg` / `tray_suspect_deg` 35 / 145 yapılmalıdır.
 - **Bant ek sürüşü.** IR inciri bant ucundan düşerken görür. Bant hemen
   durursa incir bant köşesinde asılı kalır. Firmware'deki `feed_overrun_ms`
   (200 ms) bu yüzden eklendi.
@@ -207,6 +233,10 @@ Verim tek kameralı düzenin 15,7 incir/dk'sından düştü: üstten temiz gör�
 her incir için kol iki kez döner (2 × 0,7 s) ve üç kare daha çekilir.
 20 incir küçük bir örnek; aşağıdaki 60 incirlik karşılaştırma eski
 (tek kameralı) düzene aittir ve yeni düzende yeniden koşulmalıdır.
+
+Yükseltilmiş tabla kenarları ve gerçekçi incir modeliyle aynı parti yeniden
+koşuldu (12 Aralık 2026): yine 6/6 yakalama, 0/14 yanlış ret, 0 düşen,
+11,1 incir/dk.
 
 ### Tek kameralı eski düzen (28 Kasım 2026)
 
@@ -287,7 +317,7 @@ karelerini ve genel bakış kamerasını (`/afla/sim/overview`) kaydeder.
   kamerayla yeniden ayarlanmalıdır.
 - Kamera Gazebo'da gerçek zamanlı render edilir; gerçek USB kameranın
   pozlama gecikmesi `light_settle_ms` ile modellenir, birebir değildir.
-- İncirler basit elipsoid + disk çarpışma geometrisidir.
+- İncirlerin çarpışma geometrisi basit elipsoittir; kıvrımlar yalnızca görseldir.
 - Kamera kolunun çarpışma geometrisi yoktur (yalnızca görseldir); kolun
   raylara ve tablaya değmediği CAD'de ölçülerek doğrulandı
   (`hardware/3d/README.md`).
