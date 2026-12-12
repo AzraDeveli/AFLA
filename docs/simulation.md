@@ -43,6 +43,18 @@ sim/results/run-<tarih>/*.log          # gazebo, mcu, app, world
 sim/results/app_data/afla.db           # uygulamanın kayıtları (her koşu ayrı parti)
 ```
 
+Son tamamlanmış koşudan yalnızca ilk, orta ve son tam boy kareleri (varsa alt
+yüz eşleriyle) stage edip commit etmek ve push etmek için:
+
+```bash
+sim/publish-samples.sh --dry-run  # seçilecek görselleri göster, işlem yapma
+sim/publish-samples.sh            # yalnızca seçilen görselleri commit et ve push et
+sim/publish-samples.sh --no-push  # commit et, push etme
+```
+
+Küçük resimler, canlı görüntü, loglar ve koşudaki diğer fotoğraflar seçime
+alınmaz; mevcut diğer staged değişiklikler de bu commit'e eklenmez.
+
 ![Gazebo arayüzü](images/sim_gui.png)
 
 *`sim/run.sh --gui`: beyaz LED yanarken kabin; sağda AFLA kamerasının canlı

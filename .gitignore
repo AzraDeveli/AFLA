@@ -19,3 +19,4 @@ app/models/*.onnx
 .idea/
 *.swp
 .claude/
+tanıtım/
