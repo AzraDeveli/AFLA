@@ -80,7 +80,7 @@ sol (şüpheli) **raylardan** kayar.
 - E18-D80NK IR sensörü kolda değil: kol yalnızca −y (şüpheli ray) tarafından
   döner, +y üst çeyrek hiç süpürülmez. Sensör orada sabit bir brakette,
   tablaya 42° eğik bakar.
-- Ray sırtı eksenden 135 mm aşağıda; kol başı en fazla 115 mm'ye ulaşır.
+- Ray sırtı eksenden 135 mm aşağıda; kol başı kamera kartıyla en fazla 132 mm'ye ulaşır.
 - Yarıçap (kamera optik merkezi → eksen) 100 mm, kamera yatay görüş açısı
   ≈ 63°.
 - Baskı parçaları ve montaj: `hardware/3d/README.md`.
