@@ -43,24 +43,25 @@ SHAFT_FIT = 8.15;     // printed bore for the rod (fixed with a grub screw)
 ARM_R = 100;          // camera optical centre -> axis
 TUBE_D = 16;          // fixed tube on the post, the arm hub turns on it
 TUBE_X = [94, 146];   // tube from x = 94 to the post plate
-HUB_X = [100, 118];   // arm hub on the tube
-FLANGE_X = [118, 122];
+HUB_X = [100, 122];   // arm hub on the tube, the arm gear screws onto its +x face
 GEAR_X = [122, 130];  // both gears, 8 mm face
 GEAR_M = 1.5;         // module
 GEAR_Z = 30;          // teeth, 1:1 so the servo's 180 deg = arm's 180 deg
 GEAR_CD = GEAR_M * GEAR_Z;  // centre distance 45 mm
 PLATE_X = [146, 152]; // post plate
 
-// MG996R (check with calipers before printing: clones differ slightly)
-SERVO_L = 40.7;       // along the ears
-SERVO_W = 19.7;
+// MG996R, TowerPro drawing (clones differ by a few tenths: check with calipers)
+SERVO_L = 40.9;       // along the ears
+SERVO_W = 20;
 SERVO_H = 37.0;       // top face (spline side) -> bottom
-SERVO_EAR_FROM_TOP = 9.0;
-SERVO_HOLES = [49.5, 10];   // ear hole spacing along L, across W
-SERVO_SHAFT_FROM_END = 10.2;  // output axis -> near end of the body
-SERVO_TOP_TO_HORN = 4.0;      // horn seat above the top face
-HORN_PCD = 18;        // 25T aluminium disc horn: M3 holes on this circle
-HORN_D = 25;
+SERVO_EAR = [7.8, 10.2];    // ear faces below the top face: spline side, cable side
+SERVO_EAR_L = 54;     // over both ears
+SERVO_HOLES = [48.75, 10];  // ear hole spacing along L (slotted for 48..49.5), across W
+SERVO_SHAFT_FROM_END = 10.3;  // output axis -> near end of the body
+// 25T aluminium disc horn, 20 x 4.5 mm, hub towards the servo
+SERVO_TOP_TO_HORN = 7;        // outer horn face above the top face
+HORN_PCD = 14;        // four tapped M3 holes on this circle
+HORN_D = 20;
 
 // rails
 RIDGE_Z = -135;       // ridge of the splitter (0.135 m from the axis)
@@ -70,7 +71,7 @@ RAIL_W = 80;          // inside width (along x)
 RAIL_T = 3;
 RAIL_WALL = 18;
 
-M3 = 3.3; M3_NUT = 6.4; M4 = 4.4;
+M3 = 3.3; M3_TAP = 2.8; M3_NUT = 6.4; M4 = 4.4;   // M3_TAP: screw cuts its own thread
 
 // --- helpers --------------------------------------------------------------
 module xcyl(d, x0, x1) { translate([x0, 0, 0]) rotate([0, 90, 0]) cylinder(d = d, h = x1 - x0); }
@@ -110,8 +111,18 @@ module servo_ear_holes(x0, x1, dir = 1) {
   off = SERVO_L / 2 - SERVO_SHAFT_FROM_END;
   rotate([dir == 1 ? 0 : -90, 0, 0])
     for (a = [-1, 1], b = [-1, 1])
-      translate([x0, b * SERVO_HOLES[1] / 2, off + a * SERVO_HOLES[0] / 2])
-        rotate([0, 90, 0]) cylinder(d = M3, h = x1 - x0);
+      hull() for (c = [-0.75, 0.75])
+        translate([x0, b * SERVO_HOLES[1] / 2, off + a * SERVO_HOLES[0] / 2 + c])
+          rotate([0, 90, 0]) cylinder(d = M3, h = x1 - x0);
+}
+// whole servo with its horn, for the assembly view and clearance checks
+module servo(top, dir = 1) {
+  off = SERVO_L / 2 - SERVO_SHAFT_FROM_END;
+  servo_body(top, dir);
+  rotate([dir == 1 ? 0 : -90, 0, 0])
+    translate([top + SERVO_EAR[0], -SERVO_W / 2, off - SERVO_EAR_L / 2]) cube([SERVO_EAR[1] - SERVO_EAR[0], SERVO_W, SERVO_EAR_L]);
+  xcyl(HORN_D, top - SERVO_TOP_TO_HORN, top - SERVO_TOP_TO_HORN + 2.5);
+  xcyl(9, top - SERVO_TOP_TO_HORN, top + e);
 }
 
 // --- tray -----------------------------------------------------------------
@@ -133,25 +144,28 @@ module tray_frame() {
     }
     box(WINDOW_X, [-WINDOW_Y / 2, WINDOW_Y / 2], [-TRAY_T - e, 1]);
     box([MICA_X[0] - 0.2, MICA_X[1] + 0.2], [-MICA_Y / 2 - 0.2, MICA_Y / 2 + 0.2], [-MICA_POCKET, 1]);
-    xcyl(SHAFT_FIT, 44, 61);                            // rod, glued or grub screw
-    translate([54, 0, 0]) cylinder(d = M3, h = 20);      // M3 grub screw onto a flat on the rod
-    translate([54, 0, 5]) cylinder(d = M3_NUT, h = 20, $fn = 6);
+    xcyl(SHAFT_FIT, 44, 61);                            // rod
+    translate([54, 0, -10]) cylinder(d = M3, h = 30);    // M3x16 through the cross-drilled rod
+    translate([54, 0, 6.5]) cylinder(d = M3_NUT, h = 20, $fn = 6);
   }
 }
 
 // --- post -----------------------------------------------------------------
-TRAY_SERVO_TOP = 175;   // top face of the tray servo (output on the axis)
-ARM_SERVO_TOP = GEAR_X[1] + 3 + SERVO_TOP_TO_HORN;  // horn on the gear's +x side
-ARM_SERVO_EAR = ARM_SERVO_TOP + SERVO_EAR_FROM_TOP;  // = 146 = PLATE_X[0]
+TRAY_SERVO_TOP = 178;   // top face of the tray servo (output on the axis)
+TRAY_EAR_X = [TRAY_SERVO_TOP + SERVO_EAR[0] - 4, TRAY_SERVO_TOP + SERVO_EAR[0]];  // ear plate, servo slides in from +x
+ARM_SERVO_TOP = PLATE_X[0] - SERVO_EAR[1];      // servo slides in from -x, ears on the plate
+ARM_HORN_X = ARM_SERVO_TOP - SERVO_TOP_TO_HORN; // horn face, inside the servo gear
 module post_head() {
   difference() {
     union() {
       box(PLATE_X, [-36, 36], [-82, 26]);                                  // plate
       xcyl(TUBE_D, TUBE_X[0], PLATE_X[0] + e);                            // fixed tube
+      box(PLATE_X, [30, 42], [-82, -28]);                                  // arm servo's far ear
       xcyl(26, PLATE_X[0] - 6, PLATE_X[0] + e);                           // tube root
+      xcyl(19, GEAR_X[1] + 0.5, PLATE_X[0]);                              // keeps the arm gear in mesh, inside its screw heads
       // tray servo bracket: two cheeks and the ear plate
-      for (s = [-1, 1]) box([PLATE_X[1] - e, TRAY_SERVO_TOP + SERVO_EAR_FROM_TOP + 4], s > 0 ? [13, 18] : [-18, -13], [-12, 46]);
-      box([TRAY_SERVO_TOP + SERVO_EAR_FROM_TOP, TRAY_SERVO_TOP + SERVO_EAR_FROM_TOP + 4], [-18, 18], [-12, 46]);
+      for (s = [-1, 1]) box([PLATE_X[1] - e, TRAY_EAR_X[1]], s > 0 ? [13, 18] : [-18, -13], [-21, 46]);
+      box(TRAY_EAR_X, [-18, 18], [-21, 46]);
       // foot onto the column
       box([PLATE_X[0], 172], [-22, 22], [-88, -82]);
       // IR bracket seat on the +y side
@@ -160,8 +174,8 @@ module post_head() {
     xcyl(SHAFT_CLR, TUBE_X[0] - 1, TRAY_SERVO_TOP);                       // rod through tube and plate
     // tray servo: body clearance and ear holes
     servo_body(TRAY_SERVO_TOP, 1, 0.4);
-    translate([TRAY_SERVO_TOP - 20, 0, 0]) xcyl(30, 0, 21);              // horn + coupler space
-    servo_ear_holes(TRAY_SERVO_TOP + SERVO_EAR_FROM_TOP - 1, TRAY_SERVO_TOP + SERVO_EAR_FROM_TOP + 5);
+    xcyl(30, PLATE_X[1] + 1, TRAY_SERVO_TOP);                            // horn + coupler space
+    servo_ear_holes(TRAY_EAR_X[0] - 1, TRAY_EAR_X[1] + 1);
     // arm servo: through the plate, ears on its -x face
     translate([0, 0, -GEAR_CD]) {
       servo_body(ARM_SERVO_TOP, -1, 0.4);
@@ -192,16 +206,13 @@ module post_column() {
 
 // --- camera arm -------------------------------------------------------------
 BOOM_Z = [104, 114];
-BOOM_X = [-45, 110];
+BOOM_X = [46, 110];   // stops short of the camera board, so any board and lens height fits
+HEAD_SCREWS = [52, 72];
 ARM_HALF = 13;
 module camera_arm() {
   difference() {
     union() {
       box([HUB_X[0], HUB_X[1]], [-ARM_HALF, ARM_HALF], [-ARM_HALF, ARM_HALF]);  // hub block
-      intersection() {
-        xcyl(40, FLANGE_X[0], FLANGE_X[1]);                                     // gear flange
-        box(FLANGE_X, [-ARM_HALF, ARM_HALF], [-20, 20]);
-      }
       box([HUB_X[0], HUB_X[0] + 10], [-ARM_HALF, ARM_HALF], [0, BOOM_Z[1]]);    // spoke
       box(BOOM_X, [-ARM_HALF, ARM_HALF], BOOM_Z);                               // boom
       hull() {                                                                  // corner gusset
@@ -209,29 +220,31 @@ module camera_arm() {
         box([HUB_X[0], HUB_X[0] + 10], [-ARM_HALF, ARM_HALF], [BOOM_Z[0] - 20, BOOM_Z[0]]);
       }
     }
-    xcyl(TUBE_D + 0.4, HUB_X[0] - 1, FLANGE_X[1] + 1);
-    for (a = [0, 120, 240]) rotate([a + 90, 0, 0]) translate([FLANGE_X[0] - 5, 16, 0]) rotate([0, 90, 0]) cylinder(d = M3, h = 10);
-    for (x = [-41, 41]) translate([x, 0, BOOM_Z[0] - e]) cylinder(d = M3, h = 20);  // head screws
-    translate([0, 0, BOOM_Z[0] - e]) cylinder(d = 10, h = 20);                     // USB cable
-    // lightening slot in the boom
-    box([-20, 80], [-6, 6], [BOOM_Z[0] - 1, BOOM_Z[1] + 1]);
+    xcyl(TUBE_D + 0.4, HUB_X[0] - 1, HUB_X[1] + 1);
+    arm_gear_holes(M3_TAP, HUB_X[1] - 14, HUB_X[1] + 1);
+    for (x = HEAD_SCREWS) translate([x, 0, BOOM_Z[0] - e]) cylinder(d = M3, h = 20);  // head screws
   }
 }
 
-// gears: 30 T, module 1.5, 8 mm. The arm gear bolts to the hub flange, the
+// four M3x20 from the arm gear into the hub
+module arm_gear_holes(d, x0, x1) {
+  for (a = [-9, 9], b = [-9, 9]) translate([0, a, b]) xcyl(d, x0, x1);
+}
+
+// gears: 30 T, module 1.5, 8 mm. The arm gear bolts to the arm hub, the
 // servo gear to the servo's 25T aluminium disc horn.
 module arm_gear() {
   difference() {
     gear(GEAR_X[0], GEAR_X[1]);
     xcyl(TUBE_D + 0.4, GEAR_X[0] - 1, GEAR_X[1] + 1);
-    for (a = [0, 120, 240]) rotate([a + 90, 0, 0]) translate([GEAR_X[0] - 1, 16, 0]) rotate([0, 90, 0]) cylinder(d = M3, h = 10);
+    arm_gear_holes(M3, GEAR_X[0] - 1, GEAR_X[1] + 1);
   }
 }
 module servo_gear() {
   translate([0, 0, -GEAR_CD]) difference() {
     gear(GEAR_X[0], GEAR_X[1]);
-    xcyl(8, GEAR_X[0] - 1, GEAR_X[1] + 1);                         // spline screw access
-    translate([GEAR_X[1] - 1.5, 0, 0]) xcyl(HORN_D + 0.4, 0, 2);   // horn seat
+    xcyl(7, GEAR_X[0] - 1, GEAR_X[1] + 1);                         // spline screw access
+    xcyl(HORN_D + 0.4, ARM_HORN_X, GEAR_X[1] + 1);                 // horn seat
     for (a = [0:90:270]) rotate([a + 45, 0, 0]) translate([GEAR_X[0] - 1, HORN_PCD / 2, 0]) rotate([0, 90, 0]) cylinder(d = M3, h = 12);
   }
 }
@@ -240,43 +253,54 @@ module hub_collar() {
   difference() {
     xcyl(26, TUBE_X[0], HUB_X[0] - 0.3);
     xcyl(TUBE_D + 0.2, TUBE_X[0] - 1, HUB_X[0]);
-    translate([(TUBE_X[0] + HUB_X[0]) / 2, 0, 0]) cylinder(d = M3, h = 20);
+    translate([(TUBE_X[0] + HUB_X[0]) / 2, 0, 0]) cylinder(d = M3_TAP, h = 20);
   }
 }
 
-// tray coupler: 8 mm rod -> 25T aluminium disc horn of the tray servo
+// tray coupler: 8 mm rod -> 25T aluminium disc horn of the tray servo. Four
+// M3x16 run its full length into the horn; the horn's centre screw is reached
+// through the bore. An M3x20 crosses the drilled rod.
 module tray_coupler() {
   x1 = TRAY_SERVO_TOP - SERVO_TOP_TO_HORN;  // horn face
   difference() {
-    union() { xcyl(HORN_D, x1 - 4, x1); xcyl(16, x1 - 14, x1 - 4 + e); }
-    xcyl(SHAFT_FIT, x1 - 15, x1 - 2);
-    translate([x1 - 9, 0, 0]) cylinder(d = M3, h = 10);
-    for (a = [0:90:270]) rotate([a + 45, 0, 0]) translate([x1 - 5, HORN_PCD / 2, 0]) rotate([0, 90, 0]) cylinder(d = M3, h = 6);
+    xcyl(HORN_D, x1 - 14, x1);
+    xcyl(SHAFT_FIT, x1 - 15, x1 + 1);
+    for (a = [0:90:270]) rotate([a + 45, 0, 0]) translate([0, HORN_PCD / 2, 0]) xcyl(M3, x1 - 15, x1 + 1);
+    translate([x1 - 8, 0, -15]) cylinder(d = M3, h = 30);
+    translate([x1 - 8, 0, 8]) cylinder(d = M3_NUT, h = 5, $fn = 6);
+    translate([x1 - 8, 0, -13]) cylinder(d = M3_NUT, h = 5);
   }
 }
 
 // --- camera head ------------------------------------------------------------
-// 32 x 32 mm USB camera board (M2 holes on 28 mm), two 20 mm LED star boards
-// on 15.6 deg wedges aimed at the tray centre (white +x, 365 nm UV -x), and a
-// 25 mm round slot for the yellow long-pass filter in front of the lens.
+// USB camera board up to 38 x 38 mm with an M12 lens, on spacers above the
+// plate: M2 holes on 28 mm (32 mm boards) or 34 mm (38 mm boards). The spacers
+// take up the lens height, so the lens ends just above the 25 mm round yellow
+// long-pass filter. LEDs aimed at the tray centre (15.6 deg): white +x, a
+// driver board up to 28 x 40 mm; 365 nm UV -x, a 20 mm star board.
 LED_X = 28;
 LED_TILT = atan(LED_X / ARM_R);
+CAM_HOLES = [28, 34];
 module camera_head() {
   z1 = BOOM_Z[0];
   difference() {
     union() {
-      box([-45, 45], [-20, 20], [z1 - 5, z1]);
-      for (s = [-1, 1]) hull() {                       // LED wedges
-        translate([s * LED_X, 0, z1 - 5]) rotate([0, s * LED_TILT, 0]) translate([0, 0, -6]) cylinder(d = 24, h = 6);
-        translate([s * LED_X, 0, z1 - 5]) cylinder(d = 24, h = 1);
+      box([-45, 79], [-20, 20], [z1 - 5, z1]);
+      hull() {                                         // UV star wedge
+        translate([-LED_X, 0, z1 - 5]) rotate([0, -LED_TILT, 0]) translate([0, 0, -6]) cylinder(d = 24, h = 6);
+        translate([-LED_X, 0, z1 - 5]) cylinder(d = 24, h = 1);
+      }
+      hull() {                                         // white LED board wedge, clears the filter ring
+        translate([LED_X, 0, z1 - 5]) rotate([0, LED_TILT, 0]) translate([-14, -20, -9]) cube([28, 40, 9]);
+        box([LED_X - 14, LED_X + 14], [-20, 20], [z1 - 5, z1 - 4]);
       }
       translate([0, 0, z1 - 9]) cylinder(d = 30, h = 4);  // filter ring
     }
     translate([0, 0, z1 - 20]) cylinder(d = 16, h = 30);   // lens
-    translate([0, 0, z1 - 9 - e]) cylinder(d = 25.4, h = 2.2);  // filter slot (glue)
-    for (a = [-1, 1], b = [-1, 1]) translate([a * 14, b * 14, z1 - 10]) cylinder(d = 2.2, h = 20);
-    for (x = [-41, 41]) translate([x, 0, z1 - 10]) cylinder(d = M3, h = 20);
-    for (s = [-1, 1]) translate([s * LED_X, 0, z1 - 5]) rotate([0, s * LED_TILT, 0]) {
+    translate([0, 0, z1 - 20]) cylinder(d = 25.4, h = 13.2);  // filter slot (glue)
+    for (p = CAM_HOLES, a = [-1, 1], b = [-1, 1]) translate([a * p / 2, b * p / 2, z1 - 5]) cylinder(d = 1.7, h = 20);  // M2 self-tapping
+    for (x = HEAD_SCREWS) translate([x, 0, z1 - 10]) cylinder(d = M3, h = 20);
+    translate([-LED_X, 0, z1 - 5]) rotate([0, -LED_TILT, 0]) {
       translate([0, 0, -6 - e]) cylinder(d = 20.4, h = 1.2);      // star seat (thermal glue)
       for (a = [0, 180]) rotate(a) translate([0, 7.5, -10]) cylinder(d = 2.5, h = 20);  // wires
     }
@@ -310,7 +334,9 @@ module ir_bracket() {
 RAIL_ANG = atan((RIDGE_Z - RAIL_END_Z) / RAIL_END_Y);
 RAIL_LEN = sqrt(pow(RAIL_END_Y, 2) + pow(RIDGE_Z - RAIL_END_Z, 2));
 module rail() {
-  translate([0, 0, RIDGE_Z]) rotate([-RAIL_ANG, 0, 0]) difference() {
+  intersection() {
+   box([-50, 50], [0.1, 250], [-300, 0]);   // plumb end face, so the two rails meet without overlap
+   translate([0, 0, RIDGE_Z]) rotate([-RAIL_ANG, 0, 0]) difference() {
     union() {
       box([-RAIL_W / 2 - RAIL_T, RAIL_W / 2 + RAIL_T], [0, RAIL_LEN], [-RAIL_T, 0]);
       // side walls start flat at the ridge so the swinging head clears them
@@ -321,6 +347,7 @@ module rail() {
       }
     }
     for (x = [-25, 25]) translate([x, 4, -RAIL_T - 1]) cylinder(d = M3, h = 20);   // into the stand
+   }
   }
 }
 module rail_stand() {
@@ -343,7 +370,7 @@ else if (part == "post_head") translate([0, 0, 88]) post_head();   // on its foo
 else if (part == "post_column") translate([0, 0, AXIS_Z]) post_column();
 else if (part == "camera_arm") rotate([90, 0, 0]) translate([0, ARM_HALF, 0]) camera_arm();
 else if (part == "arm_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, 0]) arm_gear();
-else if (part == "servo_gear") rotate([0, 90, 0]) translate([-GEAR_X[1], 0, GEAR_CD]) servo_gear();
+else if (part == "servo_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, GEAR_CD]) servo_gear();   // horn seat up
 else if (part == "hub_collar") rotate([0, -90, 0]) translate([-TUBE_X[0], 0, 0]) hub_collar();
 else if (part == "tray_coupler") rotate([0, 90, 0]) translate([-(TRAY_SERVO_TOP - SERVO_TOP_TO_HORN), 0, 0]) tray_coupler();
 else if (part == "camera_head") rotate([180, 0, 0]) translate([0, 0, -BOOM_Z[0]]) camera_head();
@@ -352,12 +379,12 @@ else if (part == "rail") translate([0, 0, RAIL_T]) rotate([RAIL_ANG, 0, 0]) tran
 else if (part == "rail_stand") translate([0, 0, AXIS_Z]) rail_stand();
 // machine coordinates, one part at a time (used by view.py)
 else if (part == "m_tray_frame") rotate([-tray_deg, 0, 0]) tray_frame();
-else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 6);
+else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 10);
 else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); }
 else if (part == "m_ir") { ir_bracket(); translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45); }
 else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }
 else if (part == "m_servo_gear") servo_gear();
-else if (part == "m_servos") { servo_body(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo_body(ARM_SERVO_TOP, -1); }
+else if (part == "m_servos") { servo(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo(ARM_SERVO_TOP, -1); }
 else if (part == "m_rail_clean") rail();
 else if (part == "m_rail_suspect") rotate([0, 0, 180]) rail();
 else if (part == "m_rail_stand") rail_stand();
@@ -367,7 +394,7 @@ else assembly();
 module assembly() {
   color("gainsboro") rotate([-tray_deg, 0, 0]) tray_frame();
   color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-0.5, 0]);
-  color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 6);
+  color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 10);
   color("dimgray") { post_head(); post_column(); hub_collar(); ir_bracket(); }
   color("steelblue") tray_coupler();
   color("darkslategray") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }
@@ -375,7 +402,7 @@ module assembly() {
   color("seagreen") rail();
   color("royalblue") rotate([0, 0, 180]) rail();
   color("dimgray") rail_stand();
-  color([0.1, 0.1, 0.4]) { servo_body(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo_body(ARM_SERVO_TOP, -1); }
+  color([0.1, 0.1, 0.4]) { servo(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo(ARM_SERVO_TOP, -1); }
   color("black") translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45);
   // belt end (not printed here): top BELT_H above the tray, ends at BELT_END
   %box([-200, BELT_END], [-30, 30], [BELT_H - 20, BELT_H]);
