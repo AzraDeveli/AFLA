@@ -334,6 +334,62 @@ docker exec afla-sim python3 /afla/sim/tools/snapshot.py --figs 3 --out /afla/si
 Çalışan simülasyonda sonraki 3 incir için karanlık / beyaz / UV / UV−karanlık
 karelerini ve genel bakış kamerasını (`/afla/sim/overview`) kaydeder.
 
+## Roboflow için sentetik veri seti
+
+`sim/results/<koşu>/media` altındaki görseller uygulamanın panel kayıtlarıdır:
+beyaz ve floresans karesi yan yana birleşiktir, üzerine dedektörün kutuları,
+sıra numarası ve karar şeridi çizilmiştir. Bu yüzden eğitim verisi olarak
+kullanılamazlar.
+
+Eğitim verisi için `sim/tools/synth_dataset.py` kullanılır. Gazebo, Docker
+veya GPU gerekmez, yalnızca Python + NumPy + OpenCV yeterlidir. Simülasyondaki
+incir modeli (`fig_mesh.py`) kabin tablası üzerinde, karanlık / beyaz / 365 nm
+UV ışığı altında ve sarı uzun geçiren filtrenin arkasından render edilir.
+Enfekte incirlerde BGY (parlak yeşilimsi-sarı) lekeler bulunur. Kareler
+çizimsizdir ve etiketler otomatik yazılır: renderer hangi pikselin incir,
+hangisinin **görünen** bir BGY lekesi olduğunu bildiği için elle kutu çizmek
+gerekmez.
+
+```bash
+python3 sim/tools/synth_dataset.py --figs 60 --views 8 --zip            # 480 görüntü
+python3 sim/tools/synth_dataset.py --figs 6 --views 4 --preview         # hızlı bakış (preview.jpg)
+python3 sim/tools/synth_dataset.py --input fused --names fig,fluorescence  # uygulamanın model girdisi
+```
+
+Çıktı (`sim/results/synth/`, Roboflow'a YOLO veri seti olarak yüklenir ve
+bölmeleri korunur):
+
+```
+data.yaml                          # sınıflar: 0 incir, 1 bgy
+train|valid|test/images/*.jpg      # synth_f0001_v1.jpg = 1. incir, 1. görüş
+train|valid|test/labels/*.txt      # YOLO: sınıf cx cy w h (0..1)
+manifest.csv                       # her görüntünün gerçek durumu (enfekte, güç, görüş, ...)
+preview.jpg                        # --preview: etiketleri çizilmiş örnekler
+raw/                               # --raw: karanlık / beyaz / uv kareleri (PNG)
+```
+
+- **Bölme incire göredir.** Bir incirin bütün görüşleri aynı kümeye düşer,
+  enfekte / temiz oranı kümeler arasında dengelenir. Roboflow'da *Rebalance*
+  kullanılmamalıdır.
+- **Görüşler:** her görüşte incir rastgele döner, ters yatabilir, tabla
+  üzerinde kayar; `--bottom` oranında görüş mikanın altından alınır. Işık,
+  pozlama, odak ve sensör gürültüsü her karede değişir.
+- **Etiket kuralı rehberle aynıdır:** leke incirin kameraya bakmayan
+  yüzündeyse o kareye `bgy` kutusu çizilmez. Çok küçük lekeler
+  (`--min-spot-px`, varsayılan 12 piksel) etiketlenmez.
+- **Zor negatifler:** temiz incirlerin bir kısmında şeker kabuğu
+  (`--sugar`) vardır ve UV altında soluk parlar. Bazı karelerde tablada toz
+  ve tüy de bulunur. Bunların hiçbiri `bgy` değildir.
+- `--input`: `uv` (varsayılan, UV karesi, rehberdeki gibi), `fluo`
+  (UV − karanlık), `fused` (uygulamanın varsayılan model girdisi) veya
+  `white`. Sınıf kimlikleri uygulamayla aynıdır (0 incir / `fig`, 1 bgy /
+  `fluorescence`), yalnızca adlar farklıdır.
+
+Sentetik görüntüler gerçek fotoğrafların yerini tutmaz. Roboflow'da ayrı bir
+batch'te (veya ayrı projede) tutulmalı, **gerçek test kümesine
+karıştırılmamalı** ve sonuçlar raporlanırken sentetik veriyle elde edildiği
+belirtilmelidir.
+
 ## Bilinen sınırlamalar
 
 - Floresans fiziksel değil, görsel bir emülasyondur; eşikler gerçek
