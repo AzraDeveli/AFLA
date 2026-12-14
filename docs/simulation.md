@@ -353,8 +353,14 @@ gerekmez.
 ```bash
 python3 sim/tools/synth_dataset.py --figs 60 --views 8 --zip            # 480 görüntü
 python3 sim/tools/synth_dataset.py --figs 6 --views 4 --preview         # hızlı bakış (preview.jpg)
+python3 sim/tools/synth_dataset.py --task segment --zip                  # poligon etiketler (Instance Segmentation)
 python3 sim/tools/synth_dataset.py --input fused --names fig,fluorescence  # uygulamanın model girdisi
 ```
+
+`--task detect` (varsayılan) kutu, `--task segment` poligon yazar. Poligonlar
+render maskesinden çıkarılır: `incir` incirin dış hattını, her `bgy` poligonu
+görünen lekenin dış hattını izler. Roboflow'da Object Detection projesine
+kutulu, Instance Segmentation projesine poligonlu zip yüklenir.
 
 Çıktı (`sim/results/synth/`, Roboflow'a YOLO veri seti olarak yüklenir ve
 bölmeleri korunur):
@@ -362,7 +368,7 @@ bölmeleri korunur):
 ```
 data.yaml                          # sınıflar: 0 incir, 1 bgy
 train|valid|test/images/*.jpg      # synth_f0001_v1.jpg = 1. incir, 1. görüş
-train|valid|test/labels/*.txt      # YOLO: sınıf cx cy w h (0..1)
+train|valid|test/labels/*.txt      # YOLO: sınıf cx cy w h  |  segment: sınıf x1 y1 x2 y2 ... (0..1)
 manifest.csv                       # her görüntünün gerçek durumu (enfekte, güç, görüş, ...)
 preview.jpg                        # --preview: etiketleri çizilmiş örnekler
 raw/                               # --raw: karanlık / beyaz / uv kareleri (PNG)

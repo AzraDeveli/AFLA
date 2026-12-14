@@ -74,3 +74,34 @@ def test_spots_on_the_hidden_face_get_no_box():
     # ... but the camera under the mica sees it
     frames, mask, spot_vis = sd.render(model, sd.View.make(True, rng), 0.0, 0.0, 0.0, False, rng)
     assert [b[0] for b in sd.boxes(mask, spot_vis, 12)] == [0, 1]
+
+
+def test_segment_task_writes_polygons_inside_the_image(tmp_path):
+    out = _generate(tmp_path, "--task", "segment")
+    rows = _rows(out)
+    assert "polygons" in (out / "data.yaml").read_text()
+    for r in rows:
+        label = out / r["image"].replace("/images/", "/labels/").replace(".jpg", ".txt")
+        lines = [ln.split() for ln in label.read_text().splitlines()]
+        assert sum(ln[0] == "0" for ln in lines) == 1
+        assert sum(ln[0] == "1" for ln in lines) == int(r["bgy_boxes"])
+        for ln in lines:
+            xy = [float(v) for v in ln[1:]]
+            assert len(xy) % 2 == 0 and len(xy) >= 6           # at least a triangle
+            assert all(0 <= v <= 1 for v in xy)
+    assert any(int(r["bgy_boxes"]) > 0 for r in rows)
+
+
+def test_fig_polygon_follows_the_silhouette():
+    rng = np.random.default_rng(0)
+    spec = sd.make_fig(1, rng, True, 0.0, 1)
+    spec.strength = "strong"
+    spec.spots = [(0.0, 0.0, True, 0.004)]
+    model = sd.FigModel(spec, 0)
+    frames, mask, spot_vis = sd.render(model, sd.View.make(False, rng), 0.0, 0.0, 0.0, False, rng)
+    polys = sd.polygons(mask, spot_vis, 12)
+    assert [c for c, _ in polys] == [0, 1]
+    filled = np.zeros(mask.shape, np.uint8)
+    cv2.fillPoly(filled, [polys[0][1].astype(np.int32)], 1)
+    iou = (filled.astype(bool) & mask).sum() / (filled.astype(bool) | mask).sum()
+    assert iou > 0.95                                           # far tighter than a box

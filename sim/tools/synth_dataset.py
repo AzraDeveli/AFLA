@@ -320,22 +320,49 @@ def camera(frames: dict, rng: np.random.Generator) -> dict:
     return out
 
 
-def boxes(mask: np.ndarray, spot_vis: np.ndarray, min_spot_px: int):
-    """YOLO boxes: one per fig, one per visible BGY region (tiny ones are skipped)."""
+def regions(mask: np.ndarray, spot_vis: np.ndarray, min_spot_px: int):
+    """Labelled regions as (class, binary mask): the fig, then one per visible
+    BGY region (neighbouring specks of one spot are one region, tiny ones
+    are skipped)."""
     out = []
-    ys, xs = np.nonzero(mask)
-    if xs.size:
-        out.append((0, xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
-    # neighbouring specks of one spot are one region
+    if mask.any():
+        out.append((0, mask))
     merged = cv2.dilate(spot_vis.astype(np.uint8), np.ones((5, 5), np.uint8))
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(merged, connectivity=8)
+    n, lab = cv2.connectedComponents(merged, connectivity=8)
     for i in range(1, n):
         reg = (lab == i) & spot_vis
-        if reg.sum() < min_spot_px:
-            continue
-        ys, xs = np.nonzero(reg)
-        out.append((1, xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+        if reg.sum() >= min_spot_px:
+            out.append((1, reg))
     return out
+
+
+def boxes(mask: np.ndarray, spot_vis: np.ndarray, min_spot_px: int):
+    """YOLO boxes: one per fig, one per visible BGY region."""
+    out = []
+    for cls, reg in regions(mask, spot_vis, min_spot_px):
+        ys, xs = np.nonzero(reg)
+        out.append((cls, xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    return out
+
+
+def polygons(mask: np.ndarray, spot_vis: np.ndarray, min_spot_px: int):
+    """YOLO segmentation outlines (class, [[x, y], ...] in pixels): the fig's
+    silhouette and the outline of every visible BGY region."""
+    out = []
+    for cls, reg in regions(mask, spot_vis, min_spot_px):
+        m = reg.astype(np.uint8)
+        if cls == 1:   # one closed outline around the specks of one spot
+            m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        c = max(contours, key=cv2.contourArea)
+        c = cv2.approxPolyDP(c, 1.0 if cls == 0 else 0.6, True).reshape(-1, 2)
+        if len(c) >= 3:
+            out.append((cls, c))
+    return out
+
+
+def seg_line(cls, pts):
+    return f"{cls} " + " ".join(f"{x / IMG_W:.6f} {y / IMG_H:.6f}" for x, y in pts)
 
 
 def yolo_line(cls, x0, y0, x1, y1):
@@ -396,20 +423,26 @@ def generate(args) -> Path:
             cam = camera(frames, rng)
             img = model_input(cam, args.input)
             labels = boxes(mask, spot_vis, args.min_spot_px)
+            if args.task == "segment":
+                polys = polygons(mask, spot_vis, args.min_spot_px)
+                lines = [seg_line(c, p) for c, p in polys]
+            else:
+                polys = None
+                lines = [yolo_line(*b) for b in labels]
             stem = f"synth_f{spec.idx:04d}_v{k + 1}"
             s = split[i]
             cv2.imwrite(str(out / s / "images" / f"{stem}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
-            (out / s / "labels" / f"{stem}.txt").write_text("".join(yolo_line(*b) + "\n" for b in labels))
+            (out / s / "labels" / f"{stem}.txt").write_text("".join(ln + "\n" for ln in lines))
             if args.raw:
                 raw = out / "raw"
                 raw.mkdir(exist_ok=True)
                 for name, f in cam.items():
                     cv2.imwrite(str(raw / f"{stem}_{name}.png"), f)
-            n_bgy = sum(b[0] == 1 for b in labels)
+            n_bgy = sum(ln.startswith("1 ") for ln in lines)
             rows.append([f"{s}/images/{stem}.jpg", s, spec.idx, int(spec.infected), spec.strength,
                          len(spec.spots), "bottom" if bottom else "top", int(flipped), n_bgy])
             if args.preview and len(previews) < args.preview:
-                previews.append(draw(img, labels, names, f"f{spec.idx} v{k + 1} {'INF ' + spec.strength if spec.infected else 'clean'}"))
+                previews.append(draw(img, labels, names, polys, f"f{spec.idx} v{k + 1} {'INF ' + spec.strength if spec.infected else 'clean'}"))
         print(f"fig {i + 1}/{args.figs} ({'infected ' + spec.strength if spec.infected else 'clean'}) -> {split[i]}",
               flush=True)
 
@@ -419,6 +452,7 @@ def generate(args) -> Path:
         w.writerows(rows)
     (out / "data.yaml").write_text(
         "# synthetic AFLA figs (sim/tools/synth_dataset.py) - keep apart from real photos\n"
+        f"# labels: {'polygons (YOLO segmentation)' if args.task == 'segment' else 'boxes (YOLO detection)'}\n"
         "train: ../train/images\nval: ../valid/images\ntest: ../test/images\n\n"
         f"nc: {len(names)}\nnames: [{', '.join(names)}]\n")
     if previews:
@@ -432,11 +466,17 @@ def generate(args) -> Path:
     return out
 
 
-def draw(img, labels, names, title):
+def draw(img, labels, names, polys, title):
     vis = cv2.resize(img, (IMG_W // 2, IMG_H // 2))
+    for cls, pts in polys or []:
+        col = (60, 220, 60) if cls == 0 else (0, 255, 255)
+        cv2.polylines(vis, [(pts // 2).astype(np.int32)], True, col, 1, cv2.LINE_AA)
+    if polys is not None:
+        labels = [(c, *(p.min(0)), *(p.max(0))) for c, p in polys]
     for cls, x0, y0, x1, y1 in labels:
         col = (60, 220, 60) if cls == 0 else (0, 255, 255)
-        cv2.rectangle(vis, (int(x0 / 2), int(y0 / 2)), (int(x1 / 2), int(y1 / 2)), col, 1)
+        if polys is None:
+            cv2.rectangle(vis, (int(x0 / 2), int(y0 / 2)), (int(x1 / 2), int(y1 / 2)), col, 1)
         cv2.putText(vis, names[cls], (int(x0 / 2), max(10, int(y0 / 2) - 3)), cv2.FONT_HERSHEY_SIMPLEX, 0.35, col, 1)
     cv2.putText(vis, title, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
     return vis
@@ -453,6 +493,9 @@ def main(argv=None) -> int:
     ap.add_argument("--input", choices=["uv", "fluo", "fused", "white"], default="uv",
                     help="image written to images/: uv = UV frame as the camera sees it (Roboflow guide), "
                          "fluo = UV - dark, fused = the app's default model input")
+    ap.add_argument("--task", choices=["detect", "segment"], default="detect",
+                    help="detect = YOLO boxes (Object Detection project), "
+                         "segment = YOLO polygons (Instance Segmentation project)")
     ap.add_argument("--names", default="incir,bgy",
                     help="class names for id 0 and 1 (the app calls them fig,fluorescence)")
     ap.add_argument("--split", default="0.7,0.15,0.15", help="train,valid,test share of figs")
