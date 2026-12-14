@@ -16,16 +16,20 @@ def _generate(tmp_path, *extra):
     return out
 
 
+def _detect(tmp_path):
+    return _generate(tmp_path, "--task", "detect")
+
+
 def _rows(out):
     with open(out / "manifest.csv") as fh:
         return list(csv.DictReader(fh))
 
 
 def test_layout_labels_and_splits(tmp_path):
-    out = _generate(tmp_path)
+    out = _detect(tmp_path)
     rows = _rows(out)
     assert len(rows) == 18
-    assert "names: [incir, bgy]" in (out / "data.yaml").read_text()
+    assert "names: [fig, fluorescence]" in (out / "data.yaml").read_text()
     split_of_fig = {}
     for r in rows:
         img = cv2.imread(str(out / r["image"]))
@@ -41,7 +45,7 @@ def test_layout_labels_and_splits(tmp_path):
 
 
 def test_only_infected_figs_get_bgy_boxes(tmp_path):
-    rows = _rows(_generate(tmp_path))
+    rows = _rows(_detect(tmp_path))
     assert all(r["bgy_boxes"] == "0" for r in rows if r["infected"] == "0")
     assert any(int(r["bgy_boxes"]) > 0 for r in rows if r["infected"] == "1")
 
@@ -77,7 +81,7 @@ def test_spots_on_the_hidden_face_get_no_box():
 
 
 def test_segment_task_writes_polygons_inside_the_image(tmp_path):
-    out = _generate(tmp_path, "--task", "segment")
+    out = _generate(tmp_path)
     rows = _rows(out)
     assert "polygons" in (out / "data.yaml").read_text()
     for r in rows:
@@ -105,3 +109,17 @@ def test_fig_polygon_follows_the_silhouette():
     cv2.fillPoly(filled, [polys[0][1].astype(np.int32)], 1)
     iou = (filled.astype(bool) & mask).sum() / (filled.astype(bool) | mask).sum()
     assert iou > 0.95                                           # far tighter than a box
+
+
+def test_preview_stays_out_of_the_dataset(tmp_path):
+    out = _generate(tmp_path, "--preview", "4")
+    assert sd.preview_path(out).exists()
+    assert not list(out.rglob("*preview*"))
+
+
+def test_fused_input_is_built_like_the_app():
+    rng = np.random.default_rng(1)
+    cam = {k: rng.integers(0, 255, (sd.IMG_H, sd.IMG_W, 3), dtype=np.uint8) for k in ("dark", "white", "uv")}
+    from afla.imaging import fused_image, subtract_ambient
+    expected = fused_image(cam["white"], subtract_ambient(cam["uv"], cam["dark"]))
+    assert np.array_equal(sd.model_input(cam, "fused"), expected)

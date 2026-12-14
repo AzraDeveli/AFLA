@@ -11,16 +11,22 @@ nothing drawn on them, and every image comes with exact YOLO labels: the
 renderer knows which pixels are fig and which are a *visible* BGY spot, so
 nobody has to draw boxes by hand.
 
-    python3 sim/tools/synth_dataset.py --figs 120 --views 8 --out sim/results/synth
-    python3 sim/tools/synth_dataset.py --figs 6 --views 4 --preview   # quick look
+    python3 sim/tools/synth_dataset.py --figs 60 --views 8 --zip    # 480 images
+    python3 sim/tools/synth_dataset.py --figs 5 --views 2 --preview --out /tmp/look   # quick look
+
+Defaults match the app: polygon labels (YOLO-seg; an Ultralytics *detect*
+model trains on them too, using each polygon's box), classes 0 = fig,
+1 = fluorescence, and images fused exactly like the app's model input.
 
 Output (Roboflow uploads this folder as a YOLO dataset and keeps the splits):
 
     <out>/data.yaml
     <out>/{train,valid,test}/images/synth_f0001_v1.jpg
-    <out>/{train,valid,test}/labels/synth_f0001_v1.txt   class cx cy w h (0..1)
+    <out>/{train,valid,test}/labels/synth_f0001_v1.txt   class x1 y1 x2 y2 ... (0..1),
+                                                         or class cx cy w h with --task detect
     <out>/manifest.csv     ground truth of every image (infected, strength, ...)
-    <out>/preview.jpg      with --preview: contact sheet with the labels drawn
+    <out>-preview.jpg      with --preview: contact sheet with the labels drawn,
+                           written next to the dataset so it is never uploaded
 
 Splits are made per fig, never per image: all views of one fig land in the
 same split, so the test set only holds figs the model has never seen.
@@ -41,7 +47,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app" / "python"))
 from fig_mesh import FigMesh, _noise, _smooth  # noqa: E402
-from afla.imaging import fused_image, subtract_ambient, to_srgb  # noqa: E402
+from afla.imaging import CaptureSet, fluorescence_image, fused_image, to_srgb  # noqa: E402
+from afla.protocol import Phase  # noqa: E402
 
 # --- cabin geometry (metres, as in sim/worlds/afla_cabin.sdf) ---------------
 TRAY_Z = 0.22                       # tray top; figs rest on the mica
@@ -268,9 +275,9 @@ def render(model: FigModel, view: View, x, y, yaw, flipped, rng: np.random.Gener
     dark_lin = a * leak_col * e_leak[:, None]
     white_lin = dark_lin + a * white_int * e_white[:, None] + 0.02 * e_white[:, None] ** 4
     fluo = (BGY * (model.k * 1.6 * model.bgy)[:, None]
-            + SKIN_AUTOFLUO * (0.05 * model.autofluo)[:, None] * (1 - model.spot)[:, None]
-            + SUGAR_FLUO * (0.05 * model.white)[:, None])
-    uv_lin = dark_lin + uv_int * e_uv[:, None] * (0.10 * a * UV_VIOLET + fluo)
+            + SKIN_AUTOFLUO * (0.012 * model.autofluo)[:, None] * (1 - model.spot)[:, None]
+            + SUGAR_FLUO * (0.025 * model.white)[:, None])
+    uv_lin = dark_lin + uv_int * e_uv[:, None] * (0.04 * a * UV_VIOLET + fluo)
 
     u, v, z = view.project(pts)
     mask, (d_buf, w_buf, uv_buf, spot_buf) = splat(u, v, z, [dark_lin, white_lin, uv_lin,
@@ -284,7 +291,7 @@ def render(model: FigModel, view: View, x, y, yaw, flipped, rng: np.random.Gener
     bu = irradiance(bp, bn, uv_led, view).reshape(IMG_H, IMG_W, 1)
     b_dark = alb * leak_col * 0.7
     b_white = b_dark + alb * white_int * bw
-    b_uv = b_dark + alb * uv_int * bu * 0.10 * UV_VIOLET
+    b_uv = b_dark + alb * uv_int * bu * 0.04 * UV_VIOLET
     # lint / dust: faint bluish fluorescence, mostly blocked by the filter (not BGY!)
     if rng.random() < 0.35:
         lint = np.zeros((IMG_H, IMG_W), np.uint8)
@@ -371,14 +378,18 @@ def yolo_line(cls, x0, y0, x1, y1):
 
 
 def model_input(cam: dict, kind: str) -> np.ndarray:
-    if kind == "uv":
-        return cam["uv"]
+    """The image the model sees, built with the app's own functions
+    (afla.imaging, as in detection/yolo_onnx.py) so training and runtime match."""
+    cs = CaptureSet(0)
+    cs.frames = {Phase.DARK: cam["dark"], Phase.WHITE: cam["white"], Phase.UV: cam["uv"]}
     if kind == "white":
-        return cam["white"]
-    fluo = subtract_ambient(cam["uv"], cam["dark"])
+        return cs.white
+    if kind == "uv":
+        return cs.uv
+    fluo = fluorescence_image(cs)                 # UV - dark on linear light
     if kind == "fluo":
         return fluo
-    return fused_image(subtract_ambient(cam["white"], cam["dark"]), fluo)   # same as the app
+    return fused_image(cs.white, fluo)            # white x 0.6 + fluo x 2.5
 
 
 def split_of(i: int, n: int, ratios) -> str:
@@ -453,6 +464,7 @@ def generate(args) -> Path:
     (out / "data.yaml").write_text(
         "# synthetic AFLA figs (sim/tools/synth_dataset.py) - keep apart from real photos\n"
         f"# labels: {'polygons (YOLO segmentation)' if args.task == 'segment' else 'boxes (YOLO detection)'}\n"
+        f"# images: {args.input}\n"
         "train: ../train/images\nval: ../valid/images\ntest: ../test/images\n\n"
         f"nc: {len(names)}\nnames: [{', '.join(names)}]\n")
     if previews:
@@ -460,10 +472,15 @@ def generate(args) -> Path:
         while len(previews) % cols:
             previews.append(np.zeros_like(previews[0]))
         grid = np.vstack([np.hstack(previews[r:r + cols]) for r in range(0, len(previews), cols)])
-        cv2.imwrite(str(out / "preview.jpg"), grid, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        cv2.imwrite(str(preview_path(out)), grid, [cv2.IMWRITE_JPEG_QUALITY, 85])
     if args.zip:
         shutil.make_archive(str(out), "zip", out)
     return out
+
+
+def preview_path(out: Path) -> Path:
+    """Next to the dataset, never inside it (it would be uploaded as data)."""
+    return out.parent / f"{out.name}-preview.jpg"
 
 
 def draw(img, labels, names, polys, title):
@@ -490,14 +507,15 @@ def main(argv=None) -> int:
     ap.add_argument("--sugar", type=float, default=0.3, help="share of figs with sugar crusts (hard negatives)")
     ap.add_argument("--max-spots", type=int, default=3)
     ap.add_argument("--bottom", type=float, default=0.25, help="share of views from below, through the mica")
-    ap.add_argument("--input", choices=["uv", "fluo", "fused", "white"], default="uv",
-                    help="image written to images/: uv = UV frame as the camera sees it (Roboflow guide), "
-                         "fluo = UV - dark, fused = the app's default model input")
-    ap.add_argument("--task", choices=["detect", "segment"], default="detect",
+    ap.add_argument("--input", choices=["fused", "fluo", "uv", "white"], default="fused",
+                    help="image written to images/: fused = the app's model input (white x 0.6 + "
+                         "(UV - dark) x 2.5, AFLA_MODEL_INPUT=fused), fluo = UV - dark, uv = raw UV frame")
+    ap.add_argument("--task", choices=["detect", "segment"], default="segment",
                     help="detect = YOLO boxes (Object Detection project), "
                          "segment = YOLO polygons (Instance Segmentation project)")
-    ap.add_argument("--names", default="incir,bgy",
-                    help="class names for id 0 and 1 (the app calls them fig,fluorescence)")
+    ap.add_argument("--names", default="fig,fluorescence",
+                    help="class names for id 0 and 1, as the app expects them. Keep them in "
+                         "alphabetical order: Roboflow renumbers classes alphabetically on export")
     ap.add_argument("--split", default="0.7,0.15,0.15", help="train,valid,test share of figs")
     ap.add_argument("--min-spot-px", type=int, default=12, help="smaller visible spots get no box")
     ap.add_argument("--seed", type=int, default=7)

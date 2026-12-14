@@ -352,12 +352,18 @@ gerekmez.
 
 ```bash
 python3 sim/tools/synth_dataset.py --figs 60 --views 8 --zip            # 480 görüntü
-python3 sim/tools/synth_dataset.py --figs 6 --views 4 --preview         # hızlı bakış (preview.jpg)
-python3 sim/tools/synth_dataset.py --task segment --zip                  # poligon etiketler (Instance Segmentation)
-python3 sim/tools/synth_dataset.py --input fused --names fig,fluorescence  # uygulamanın model girdisi
+python3 sim/tools/synth_dataset.py --figs 5 --views 2 --preview --out /tmp/bak   # hızlı bakış
+python3 sim/tools/synth_dataset.py --task detect --input uv --names incir,bgy  # kutu, ham UV karesi
 ```
 
-`--task detect` (varsayılan) kutu, `--task segment` poligon yazar. Poligonlar
+Varsayılanlar uygulamayla aynıdır: sınıflar 0 = `fig`, 1 = `fluorescence`
+(alfabetik sırada; Roboflow dışa aktarırken sınıfları alfabetik
+numaralandırır), görüntüler uygulamanın model girdisiyle aynı fonksiyonlarla
+(`afla.imaging.fluorescence_image` + `fused_image`) birleştirilir.
+
+`--task segment` (varsayılan) poligon, `--task detect` kutu yazar.
+Ultralytics bir *detect* modelini poligon etiketlerle de eğitir (her poligonun
+kutusunu kullanır); uygulamanın ONNX okuyucusu yalnızca kutu çıktısını okur. Poligonlar
 render maskesinden çıkarılır: `incir` incirin dış hattını, her `bgy` poligonu
 görünen lekenin dış hattını izler. Roboflow'da Object Detection projesine
 kutulu, Instance Segmentation projesine poligonlu zip yüklenir.
@@ -366,11 +372,11 @@ kutulu, Instance Segmentation projesine poligonlu zip yüklenir.
 bölmeleri korunur):
 
 ```
-data.yaml                          # sınıflar: 0 incir, 1 bgy
+data.yaml                          # sınıflar: 0 fig, 1 fluorescence
 train|valid|test/images/*.jpg      # synth_f0001_v1.jpg = 1. incir, 1. görüş
 train|valid|test/labels/*.txt      # YOLO: sınıf cx cy w h  |  segment: sınıf x1 y1 x2 y2 ... (0..1)
 manifest.csv                       # her görüntünün gerçek durumu (enfekte, güç, görüş, ...)
-preview.jpg                        # --preview: etiketleri çizilmiş örnekler
+../synth-preview.jpg               # --preview: etiketleri çizilmiş örnekler (veri setinin dışında)
 raw/                               # --raw: karanlık / beyaz / uv kareleri (PNG)
 ```
 
@@ -386,10 +392,10 @@ raw/                               # --raw: karanlık / beyaz / uv kareleri (PNG
 - **Zor negatifler:** temiz incirlerin bir kısmında şeker kabuğu
   (`--sugar`) vardır ve UV altında soluk parlar. Bazı karelerde tablada toz
   ve tüy de bulunur. Bunların hiçbiri `bgy` değildir.
-- `--input`: `uv` (varsayılan, UV karesi, rehberdeki gibi), `fluo`
-  (UV − karanlık), `fused` (uygulamanın varsayılan model girdisi) veya
-  `white`. Sınıf kimlikleri uygulamayla aynıdır (0 incir / `fig`, 1 bgy /
-  `fluorescence`), yalnızca adlar farklıdır.
+- `--input`: `fused` (varsayılan; beyaz × 0,6 + (UV − karanlık) × 2,5,
+  `AFLA_MODEL_INPUT=fused`), `fluo` (UV − karanlık), `uv` (ham UV karesi)
+  veya `white`. Eğitimde hangisi kullanılırsa çalışma zamanında da o
+  seçilmelidir.
 
 Sentetik görüntüler gerçek fotoğrafların yerini tutmaz. Roboflow'da ayrı bir
 batch'te (veya ayrı projede) tutulmalı, **gerçek test kümesine
