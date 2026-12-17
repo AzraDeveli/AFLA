@@ -16,7 +16,7 @@ yalnızca −y (şüpheli ray) tarafından döner; +y üst çeyrek IR sensörün
 ## Dosyaları üretmek / incelemek
 
 ```bash
-hardware/3d/build.sh               # stl/ altındaki 12 parçayı yeniden üret
+hardware/3d/build.sh               # stl/ altındaki bütün parçaları yeniden üret
 hardware/3d/build.sh rail          # tek parça
 python3 hardware/3d/view.py        # döndürülebilir montaj penceresi (kol yukarıda)
 python3 hardware/3d/view.py --arm 180          # kol mikanın altında
@@ -48,8 +48,9 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `ir_bracket.stl` | 1 | 142 × 84 × 44 | 18 cm³ | Yok | E18-D80NK'yı 42° eğik tutar (M18 iki somunla). |
 | `rail.stl` | **2** | 86 × 214 × 21 | 75 cm³ | Yok | Aynı parça; ikincisi montajda 180° çevrilir. Siyah, yeşil veya mavi basın (kırmızı / kahverengi / gri olmasın, mikadan görünür). |
 | `rail_stand.stl` | 1 | 100 × 80 × 74 | 169 cm³ | **Var** (68 mm'lik iç köprü) | Ray sırtını taşıyan A ayak. %20 dolgu. |
+| `electronics_tray.stl` | 1 | 200 × 112 × 24 | 82 cm³ | Yok | T3 Gemstone O1'in **resmi korumalı kasası** (105,4 × 85,4 × 25 mm; fanlı üst kapak 97,4 mm) için açık yuva. Sağdaki 10 mm M3 ızgarası L298N, XL4015 ve LED sürücüsünü vidalemek/zip tie ile bağlamak için. Arka flanşta 2 × M4 anahtar deliği; masaya lastik ayaklarla veya 3 mm kontrplak ara plakaya asılır. PETG, desteksiz. |
 
-Toplam ≈ 812 cm³ (tam dolu ≈ 1,03 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
+Toplam ≈ 894 cm³ (tam dolu ≈ 1,13 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
 3 duvar, aksi yazmıyorsa %30 dolgu. Boyutlar 220 × 220 × 250 mm tablaya
 (Ender 3 sınıfı) sığar.
 
@@ -61,7 +62,8 @@ lamba, fener kelepçesi + temsili webcam/fener/filtre/LED) ve
 Önizlemeler `img/camera_assembly_*.png` dosyalarında: `below` açık lens deliğini
 ve filtre halkasını, `exploded` webcam → kafa → lamba → LED/filtre sırasını
 gösterir. 3MF/STL içindeki webcam, fener, filtre ve LED temsili ölçü bloklarıdır;
-basılacak parçalar tek tek STL dosyalarıdır.
+basılacak parçalar tek tek STL dosyalarıdır. `img/electronics_tray.png`
+T3 kasası, L298N ve XL4015 yerleşimini temsili olarak gösterir.
 
 ## Satın alınacak / kesilecek
 
@@ -77,6 +79,12 @@ basılacak parçalar tek tek STL dosyalarıdır.
 | Beyaz LED kartı (sürücülü, 28 × 40 mm) | 1 | `camera_lamp` takozuna termal bantla; ışık tabla ortasına bakar. UV sürücüsü/fener sürücüsü bu tasarımda kullanılmıyor. |
 | M3 vida + somun | ~35 | Kol dişlisi 4 × M3×20, kafa 2 × M3×25 (üstten), kamera yan sıkma 4 × M3×8, lamba 2 × M3×12, fener kelepçesi 2 × M3×16 + 1 × M3 sıkma, kaplin 4 × M3×16 + 1 × M3×20, servo dişlisi 4 × M3×8, tabla mili M3×16, bilezik M3×8. |
 | M4 vida | 8 | Direk başı ↔ kolon, kolon ↔ zemin. |
+| T3 Gemstone O1 korumalı kasa | 1 takım | Resmi `t3-gem-o1-protective-case.zip`: `Bottom_Part.stl` + `Top_Part_Suitable_for_cooling_fan.stl`. 6 × M2.5 vida. Fanlı üst kapak ağır YOLO kullanımı için önerilir. |
+| Lastik ayak | 4 | Ø10 mm, `electronics_tray` altındaki 1,5 mm derin yuvalara. |
+| M4 × 16 + geniş pul | 2 | Tray'i 3 mm kontrplak ara plakaya asmak için (karton duvara doğrudan asmayın). |
+| Cırt cırtlı bant | 1 | ~300 mm; T3 kasasını yuvada tutar. |
+| 3 mm kontrplak / MDF ara plaka | 1 | ≈ 220 × 130 mm; karton kabinin dışına sabitlenir, tray anahtar delikleriyle buna asılır. |
+| USB-C PD adaptör | 1 | T3 için kendi USB-C PD güç kaynağı; 12 V baraya bağlanmaz. |
 
 ## Montaj sırası
 
@@ -122,6 +130,17 @@ basılacak parçalar tek tek STL dosyalarıdır.
 10. **Kontrol:** kolu elle (servo bağlı değilken) 0° → 180° çevirin: hiçbir
    yere değmemeli. Kol başı eksenden en fazla ~133 mm uzaklaşır (kafa plakası
    ve M3 vidalarıyla), ray sırtı 135 mm'de.
+11. **Elektronik (T3 Gemstone O1):** resmi korumalı kasayı 6 × M2.5 ile
+   kapatın, `electronics_tray` yuvasına koyun ve cırt bantla sabitleyin.
+   L298N, XL4015 ve beyaz LED sürücüsünü sağdaki M3 ızgarasına vidalayın
+   veya zip tie ile bağlayın. Tray'i karton kabinin **dışına** alın: masaya
+   lastik ayaklarla koyun ya da 3 mm kontrplak ara plakaya 2 × M4 ile asın.
+   Kameranın USB kablosunu ve sinyal demetini karton duvardaki tek bir
+   delikten/rekordan geçirin; 12 V motor kablolarını USB kablosundan uzak
+   tutun. T3'ün kendi USB-C PD adaptörünü kullanın; 12 V baraya bağlamayın.
+   UV-102 fener kendi pili/düğmesiyle kalır; UV sürücü hattı boş bırakılır.
+   T3'te ikinci servo (kamera kolu) için boş **pin 12 / GPIO18 / ECAP2**
+   kullanılır; IR sensörü BSS138 seviye dönüştürücüden geçer.
 
 ## Bant yüksekliği
 
@@ -167,3 +186,10 @@ incirlerin duvara yaslandığı görüldü (`docs/simulation.md`).
   doğrulayın.
 - Dişli diş profili kaba bir evolventtir; dişliler sıkı geliyorsa
   `gear2d` içindeki `clearance` değerini 0,25'e çıkarın.
+- `electronics_tray` T3'ün resmi korumalı kasasının STL ölçülerine göre
+  çizildi (alt parça 105,4 × 85,4 × 23 mm, fanlı üst kapakla 25 mm yükseklik).
+  Kasa varyantı veya baskı toleransı değişirse 1 mm'lik yan boşluk yetmeyebilir;
+  ilk baskıdan sonra kumpasla doğrulayın. L298N/XL4015 delik desenleri
+  modellenmedi; sağdaki 10 mm M3 ızgarası farklı kartları bağlamak için
+  bilerek genel bırakıldı. Karton duvara doğrudan asmak denenmedi; 3 mm
+  kontrplak ara plaka kullanın.

@@ -73,6 +73,29 @@ RAIL_W = 80;          // inside width (along x)
 RAIL_T = 3;
 RAIL_WALL = 18;
 
+// --- electronics tray ------------------------------------------------------
+// The official T3 Gemstone O1 protective case is 105.4 x 85.4 x 25.0 mm; the
+// cooling-fan top is 105.4 x 97.4 mm and overhangs the bottom by 6 mm on one
+// long side. The cradle leaves both long sides low (2 mm) so the overhang
+// clears, and keeps 6 mm walls on the short sides for location. The right-hand
+// field has a 10 mm grid of M3 holes for the L298N, XL4015 and LED driver; the
+// back flange has two M4 keyholes for a wall or plywood backing plate.
+ELEC_W = 200;
+ELEC_D = 112;
+ELEC_BASE_T = 4;
+ELEC_WALL_H = 6;
+T3_CASE_W = 105.4;
+T3_CASE_D = 85.4;
+T3_FAN_D = 97.4;
+T3_CASE_H = 25.0;
+T3_CLR = 1.0;
+T3_POCKET_W = T3_CASE_W + 2 * T3_CLR;
+T3_POCKET_D = T3_CASE_D + 2 * T3_CLR;
+T3_X0 = 6;
+T3_Y0 = 12;
+T3_X1 = T3_X0 + T3_POCKET_W;
+T3_Y1 = T3_Y0 + T3_POCKET_D;
+
 M3 = 3.3; M3_TAP = 2.8; M3_NUT = 6.4; M4 = 4.4;   // M3_TAP: screw cuts its own thread
 
 // --- helpers --------------------------------------------------------------
@@ -439,8 +462,52 @@ module rail_stand() {
   }
 }
 
+// --- electronics tray ------------------------------------------------------
+module electronics_tray() {
+  difference() {
+    union() {
+      box([0, ELEC_W], [0, ELEC_D], [0, ELEC_BASE_T]);                  // base
+      // T3 cradle: 6 mm short-side walls, 2 mm long-side lips
+      box([3, 6], [9, T3_Y1 + 2], [ELEC_BASE_T, ELEC_BASE_T + ELEC_WALL_H]);
+      box([T3_X1, T3_X1 + 3], [9, T3_Y1 + 2], [ELEC_BASE_T, ELEC_BASE_T + ELEC_WALL_H]);
+      box([T3_X0, T3_X1], [9, T3_Y0], [ELEC_BASE_T, ELEC_BASE_T + 2]);
+      box([T3_X0, T3_X1], [T3_Y1, T3_Y1 + 2], [ELEC_BASE_T, ELEC_BASE_T + 2]);
+      // driver field rim
+      box([121.4, 197.4], [9, 103], [ELEC_BASE_T, ELEC_BASE_T + 3]);
+      // back flange with two M4 keyholes
+      box([0, ELEC_W], [0, 4], [ELEC_BASE_T, 24]);
+    }
+    // open the T3 bottom for airflow; the case sits on a 12 mm rim
+    box([18, T3_X1 - 12], [24, T3_Y1 - 12], [-e, ELEC_BASE_T + e]);
+    // short-side port cutouts
+    box([2, 7], [40, 70], [ELEC_BASE_T - e, ELEC_BASE_T + ELEC_WALL_H + e]);
+    box([T3_X1 - 1, T3_X1 + 4], [40, 70], [ELEC_BASE_T - e, ELEC_BASE_T + ELEC_WALL_H + e]);
+    // cable slot between the T3 and the driver field
+    box([T3_X1, 124.4], [35, 75], [-e, ELEC_BASE_T + e]);
+    box([T3_X1, 124.4], [35, 75], [ELEC_BASE_T - e, ELEC_BASE_T + 3 + e]);  // clear the rim
+    // shallow driver field: leave a 3 mm rim around a flat floor
+    box([124.4, 194.4], [12, 100], [ELEC_BASE_T - e, ELEC_BASE_T + 3 + e]);
+    // M3 grid for L298N / XL4015 / LED driver
+    for (x = [130:10:190], y = [18:10:98])
+      translate([x, y, -e]) cylinder(d = M3, h = ELEC_BASE_T + 2 * e);
+    // front cable notch
+    box([150, 180], [100, ELEC_D + e], [-e, ELEC_BASE_T + 8]);
+    // keyholes: 8 mm head hole + 4.5 mm slot, cut through the flange
+    for (x = [40, 160]) {
+      translate([x, -e, 10]) rotate([-90, 0, 0]) cylinder(d = 8, h = 4 + 2 * e);
+      translate([x - 2.25, -e, 10]) cube([4.5, 4 + 2 * e, 8]);
+    }
+    // cable pass-through at the bottom centre of the flange
+    box([80, 120], [-e, 4 + e], [ELEC_BASE_T - e, 12]);
+    // rubber feet recesses
+    for (p = [[10, 10], [190, 10], [10, 102], [190, 102]])
+      translate([p[0], p[1], -e]) cylinder(d = 10, h = 1.5 + e);
+  }
+}
+
 // --- print layouts ----------------------------------------------------------
-if (part == "tray_frame") translate([0, 0, TRAY_T]) tray_frame();
+if (part == "electronics_tray") electronics_tray();
+else if (part == "tray_frame") translate([0, 0, TRAY_T]) tray_frame();
 else if (part == "post_head") translate([0, 0, 88]) post_head();   // on its foot; support under the tube
 else if (part == "post_column") translate([0, 0, AXIS_Z]) post_column();
 else if (part == "camera_arm") rotate([90, 0, 0]) translate([0, ARM_HALF, 0]) camera_arm();

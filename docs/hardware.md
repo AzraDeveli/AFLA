@@ -68,14 +68,35 @@ doğrudur (gerekirse Zephyr devicetree overlay ile PWM periyodu 20 ms yapılır)
 - Kabin iç yüzeyi mat siyah olmalı; parlak yüzeyler UV yansıması ve sahte
   floresans üretir.
 
+## Kontrolcü ve elektronik kutusu
+
+İlk aşamada **T3 Gemstone O1**, ikinci aşamada **Arduino UNO Q** kullanılacak.
+T3'ün 40 pinli başlığı 3,3 V'tur ve 5 V'a dayanıklı değildir: E18-D80NK'nın
+5 V çıkışı BSS138 seviye dönüştürücüden geçmeli, ikinci servo (kamera kolu)
+boş **pin 12 / GPIO18 / ECAP2** hattına bağlanmalıdır. Kamera doğrudan T3'ün
+USB-A portuna girer; UNO Q'ya geçilince USB-C PD hub gerekir. T3 kendi
+USB-C PD adaptöründen beslenir, 12 V baraya bağlanmaz.
+
+Elektronik, karton kabinin **dışında** `hardware/3d/stl/electronics_tray.stl`
+üzerinde durur. Tray T3'ün resmi korumalı kasasını (fanlı üst kapakla) alır;
+sağdaki M3 ızgarasına L298N, XL4015 ve beyaz LED sürücüsü bağlanır. Karton
+duvara doğrudan asılmaz: 3 mm kontrplak/MDF ara plaka kullanılır, tray arka
+flanştaki 2 × M4 anahtar deliğiyle bu plakaya asılır. Kabine yalnızca tek
+kablo demeti girer (motor, servo, LED, IR, switch, USB kamera); 12 V motor
+kabloları USB kablosundan uzak tutulur ve bütün GND'ler tek noktada birleşir.
+
+UV-102 fener kendi pili ve düğmesiyle kalır; UV LED sürücüsü ve D9/pin 33
+bu tasarımda kullanılmaz. Fenerin otomatik flaşı istenirse kendi düğmesi
+ayrı bir MOSFET/röle ile köprülenmelidir.
+
 ## Muayene istasyonu (mika tabla + dönen kamera kolu)
 
-Tablanın tabanı saydam mikadır. Kamera, beyaz LED ve 365 nm UV LED, tabla
-menteşesiyle aynı eksende dönen bir kolun ucundadır. Önce üstten bakılır;
-incir üstten temiz görünürse kol mikanın altına döner (180°), aynı
-karanlık / beyaz / UV üçlüsü alttan çekilir. Kol her zaman tabla eğilmeden
-önce yukarı döner, düşen incir kola çarpmaz. Ayrılan incirler sağ (temiz) ve
-sol (şüpheli) **raylardan** kayar.
+Tablanın tabanı saydam mikadır. Kamera ve beyaz LED, tabla menteşesiyle aynı
+eksende dönen kolun ucundadır; UV-102 fener ise direk plakasına sabittir.
+Önce üstten bakılır; incir üstten temiz görünürse kol mikanın altına döner
+(180°), aynı karanlık / beyaz / UV üçlüsü alttan çekilir. Kol her zaman tabla
+eğilmeden önce yukarı döner, düşen incir kola çarpmaz. Ayrılan incirler sağ
+(temiz) ve sol (şüpheli) **raylardan** kayar.
 
 - E18-D80NK IR sensörü kolda değil: kol yalnızca −y (şüpheli ray) tarafından
   döner, +y üst çeyrek hiç süpürülmez. Sensör orada sabit bir brakette,
