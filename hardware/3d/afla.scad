@@ -25,15 +25,17 @@ AXIS_Z = 220;         // floor -> axis (tray top)
 TRAY = 80;            // tray outer size across the belt (y)
 BELT_END = -18;       // belt end; its pushed fig stops ~17 mm further, at the centre
 BELT_H = 10;          // belt top above the tray top
-TRAY_X = [-16.5, 40]; // tray along the belt, 1.5 mm gap to the belt end
-TRAY_T = 6;           // tray frame thickness
-WINDOW_X = [-13.5, 28.5]; // clear opening under the mica; only 3 mm of frame on the
+TRAY_X = [-16.5, 66]; // tray along the belt, 1.5 mm gap to the belt end
+TRAY_T = 6;           // tray frame thickness (leaves 2.7 mm under the 3.3 mm pocket)
+WINDOW_X = [-13.5, 54.5]; // clear opening under the mica; only 3 mm of frame on the
 WINDOW_Y = 64;            // belt side, where the fig's tail lies. y: 8 mm frame the
                           // detector finds the tray by
-MICA_X = [-15, 30];   // mica sheet 45 x 68 x 0.5 mm, glued into a pocket
-MICA_Y = 68;
-MICA_POCKET = 0.8;
-STOPPER_H = 18;       // stopper wall at x = 34..40 (only a safety stop), above the tray top
+MICA_X = [-15, 56];   // mica sheet 71 x 71 x 3 mm, glued into a pocket
+MICA_Y = 71;
+MICA_CLR = 0.3;       // pocket clearance per edge
+MICA_T = 3;           // mica thickness
+MICA_POCKET = 3.3;    // 3 mm sheet + 0.3 mm glue, top stays flush with the frame
+STOPPER_H = 18;       // stopper wall at x = 60..66 (only a safety stop), above the tray top
 LIP_H = 2;            // lips on the two rail sides: keep a fig from rolling off,
 LIP_RUN = 5.5;        // ramped 20 deg inwards so a tilted fig still slides out
 SHAFT_D = 8;          // steel or aluminium rod, tray hinge
@@ -137,16 +139,16 @@ module tray_frame() {
       }
       // hinge boss, flat bottom flush with the frame
       intersection() {
-        xcyl(18, TRAY_X[1] - e, 60);
-        box([TRAY_X[1] - e, 61], [-10, 10], [-TRAY_T, 10]);
+        xcyl(18, TRAY_X[1] - e, TRAY_X[1] + 20);
+        box([TRAY_X[1] - e, TRAY_X[1] + 21], [-10, 10], [-TRAY_T, 10]);
       }
-      box([TRAY_X[1] - e, 52], [-9, 9], [-TRAY_T, 0]);
+      box([TRAY_X[1] - e, TRAY_X[1] + 12], [-9, 9], [-TRAY_T, 0]);
     }
     box(WINDOW_X, [-WINDOW_Y / 2, WINDOW_Y / 2], [-TRAY_T - e, 1]);
-    box([MICA_X[0] - 0.2, MICA_X[1] + 0.2], [-MICA_Y / 2 - 0.2, MICA_Y / 2 + 0.2], [-MICA_POCKET, 1]);
-    xcyl(SHAFT_FIT, 44, 61);                            // rod
-    translate([54, 0, -10]) cylinder(d = M3, h = 30);    // M3x16 through the cross-drilled rod
-    translate([54, 0, 6.5]) cylinder(d = M3_NUT, h = 20, $fn = 6);
+    box([MICA_X[0] - MICA_CLR, MICA_X[1] + MICA_CLR], [-MICA_Y / 2 - MICA_CLR, MICA_Y / 2 + MICA_CLR], [-MICA_POCKET, 1]);
+    xcyl(SHAFT_FIT, TRAY_X[1] + 4, TRAY_X[1] + 21);    // rod
+    translate([TRAY_X[1] + 14, 0, -10]) cylinder(d = M3, h = 30);    // M3x16 through the cross-drilled rod
+    translate([TRAY_X[1] + 14, 0, 6.5]) cylinder(d = M3_NUT, h = 20, $fn = 6);
   }
 }
 
@@ -379,7 +381,7 @@ else if (part == "rail") translate([0, 0, RAIL_T]) rotate([RAIL_ANG, 0, 0]) tran
 else if (part == "rail_stand") translate([0, 0, AXIS_Z]) rail_stand();
 // machine coordinates, one part at a time (used by view.py)
 else if (part == "m_tray_frame") rotate([-tray_deg, 0, 0]) tray_frame();
-else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 10);
+else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
 else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); }
 else if (part == "m_ir") { ir_bracket(); translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45); }
 else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }
@@ -393,8 +395,8 @@ else assembly();
 
 module assembly() {
   color("gainsboro") rotate([-tray_deg, 0, 0]) tray_frame();
-  color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-0.5, 0]);
-  color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, 44, TRAY_SERVO_TOP - 10);
+  color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-MICA_T, 0]);
+  color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
   color("dimgray") { post_head(); post_column(); hub_collar(); ir_bracket(); }
   color("steelblue") tray_coupler();
   color("darkslategray") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }

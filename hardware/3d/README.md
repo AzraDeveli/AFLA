@@ -34,7 +34,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 
 | Dosya | Adet | Ölçü (mm) | Malzeme ≈ | Destek | Not |
 |---|---|---|---|---|---|
-| `tray_frame.stl` | 1 | 77 × 80 × 24 | 24 cm³ | Yok | **Açık gri, opak** bas: dedektör tablayı çerçevenin nötr gri rengiyle bulur. Üst yüz yukarı. Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
+| `tray_frame.stl` | 1 | 103 × 80 × 24 | 24 cm³ | Yok | **Açık gri, opak** bas: dedektör tablayı çerçevenin nötr gri rengiyle bulur. Üst yüz yukarı. 71 × 71 × 3 mm mika cebi (kenar başına 0,3 mm boşluk, 3,3 mm derinlik, üst yüz çerçeveyle aynı hizada). Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
 | `camera_arm.stl` | 1 | 76 × 127 × 26 | 56 cm³ | Yok | Yan yatık basılır; göbek deliği yatay. %40 dolgu, 4 duvar. Kameradan bağımsız: bom, kart başlamadan biter. |
 | `camera_head.stl` | 1 | 124 × 40 × 17 | 37 cm³ | Yok | Ters basılır, LED takozları yukarı bakar. Mat siyah. 38 × 38 mm'ye kadar kamera kartı (delikler 28 veya 34 mm kare). |
 | `arm_gear.stl` | 1 | Ø48 × 8 | 10 cm³ | Yok | 30 diş, modül 1,5. %100 dolgu. |
@@ -55,10 +55,10 @@ Toplam ≈ 770 cm³ (tam dolu ≈ 1 kg PETG: ≈ 30 g açık gri, gerisi siyah).
 
 | Parça | Adet | Not |
 |---|---|---|
-| Mika levha 45 × 68 × 0,5 mm | 1 (+ yedek) | Tabla cebine gıdaya uygun silikonla yapıştırılır, üstü çerçeveyle aynı hizada. |
+| Mika levha 71 × 71 × 3 mm | 1 (+ yedek) | Tabla cebine gıdaya uygun silikonla yapıştırılır, üstü çerçeveyle aynı hizada. Cepte kenar başına 0,3 mm boşluk ve 0,3 mm yapıştırma payı var. |
 | MG996R servo | 2 | Tabla + kol. Sepette 1 tane var, **1 tane daha gerekli**. Kol 180° ister; TowerPro MG996R için 0–159° verir, **dişlileri basmadan önce servonun gerçek açısını ölçün**. |
 | 25T alüminyum disk servo boynuzu, Ø20 × 4,5 mm, 4 × M3 (delik çemberi 14 mm) | 2 | `HORN_*` değerleri bu standart boynuza göredir. |
-| 8 mm çelik / alüminyum mil | 1 × 124 mm | İki ucuna M3 için 3,2 mm enine delik (parça yerindeyken eşleyerek delin). |
+| 8 mm çelik / alüminyum mil | 1 × 98 mm | İki ucuna M3 için 3,2 mm enine delik (parça yerindeyken eşleyerek delin). |
 | USB kamera modülü, M12 lens, 32 × 32 veya 38 × 38 mm | 1 | Yatay görüş ≈ 63°. Kart ile kafa arasına lens yüksekliği kadar M2 takoz; kart üstü 27 mm'yi geçmemeli. |
 | Sarı uzun dalga geçiren filtre, Ø25,4 | 1 | Lensin önündeki yuvaya yapıştırılır. |
 | M3 vida + somun | ~30 | Kol dişlisi 4 × M3×20, kafa 2 × M3×20, kaplin 4 × M3×16 + 1 × M3×20, servo dişlisi 4 × M3×8, tabla mili M3×16, bilezik M3×8. |
@@ -103,7 +103,12 @@ Toplam ≈ 770 cm³ (tam dolu ≈ 1 kg PETG: ≈ 30 g açık gri, gerisi siyah).
 Bant ve bant motoru yatağı bu dosyada yok (motor: redüktör 46 × 32 mm, 6 mm D mil,
 14 mm uzun; 40 dev/dk ile 0,06 m/s için tahrik silindiri Ø28,6 mm). Bant üstü tabla üstünden **10 mm** yüksekte (zeminden
 230 mm) olmalı ve x = −18 mm'de bitmeli (tablayla arada 1,5 mm boşluk):
-incir bant ucunun ~17 mm ilerisinde, tam ortada durur. Bandın x = −50 ile
+incir bant ucunun ~17 mm ilerisinde, x ≈ −1 mm'de (kamera ekseninde) durur.
+Yeni 71 mm mika ve 82,5 mm tabla yalnızca +x yönünde büyüdüğü için
+(cepler x = −15..56 mm, tabla x = −16,5..66 mm) bu nokta tablanın geometrik
+ortası değildir: fig, mikadaki açık pencerenin bant kenarına ~13,5 mm,
+stoper kenarına ~55 mm uzaktadır. Tabla −x'e uzatılamaz (bant taşıyıcısıyla
+çakışır); bant ucu değişmeden fig kamera ekseninde ortada kalır. Bandın x = −50 ile
 −18 mm arasındaki kısmı, altındaki taşıyıcı dahil, eksenden 80 mm'den uzağa
 taşmamalı (kamera kolu çevresinden döner) ve yan korkulukları x = −45 mm'de
 bitmeli (IR ışınını keser). Simülasyonda daha yüksek düşüşte
@@ -115,6 +120,10 @@ incirlerin duvara yaslandığı görüldü (`docs/simulation.md`).
   kontrolüyle doğrulandı.
 - Tablanın yan çıkıntıları ve incirin ortada durması gerçek incirle
   denenmedi (simülasyon sonuçları: `docs/simulation.md`).
+- Mika 0,5 mm'den 3 mm PMMA'ya kalınlaştı; üst yüz aynı hizada kaldığı için
+  üstten netleme ve LED açısı (15,6°) değişmedi. Alttan görüşte 3 mm PMMA
+  etkin odak mesafesini ~1,2 mm uzatır; M12 lensi alttan görünüşte tablaya
+  yeniden odaklayın (veya geniş alan derinliğinde kullanın).
 - Servo ölçüleri TowerPro çizimindendir; klonlar birkaç onda mm oynar.
   `post_head`'i basmadan önce `SERVO_*` ve `HORN_*` değerlerini kumpasla
   doğrulayın.
