@@ -80,7 +80,13 @@ sol (şüpheli) **raylardan** kayar.
 - E18-D80NK IR sensörü kolda değil: kol yalnızca −y (şüpheli ray) tarafından
   döner, +y üst çeyrek hiç süpürülmez. Sensör orada sabit bir brakette,
   tablaya 42° eğik bakar.
-- Ray sırtı eksenden 135 mm aşağıda; kol başı kamera kartıyla en fazla 132 mm'ye ulaşır.
-- Yarıçap (kamera optik merkezi → eksen) 100 mm, kamera yatay görüş açısı
-  ≈ 63°.
+- Ray sırtı eksenden 135 mm aşağıda; kol başı webcam yuvası ve plakayla en
+  fazla ~133 mm'ye ulaşır.
+- Yarıçap (kamera optik merkezi → eksen) ≈ 100 mm. Kamera G-Tek X52 720p USB
+  webcam'in kasası sökülmeden yuvada kullanılır; yatay görüş açısı henüz
+  ölçülmedi (cetvelle ölçülüp `config`/sim'e girilmeli). 120 × 35 mm kasa,
+  42 mm derinliğe kadar yuva; lens merkezde varsayıldı.
+- UV kaynağı Fenerix UV-102 fenerdir; 100 mm'lik gövdesi kolla birlikte
+  dönmesin diye direk plakasına sabitlenir ve tabla ortasına bakar. Fener
+  kendi pili/düğmesiyle çalışır; UNO Q D9 UV sürücüsü bu tasarımda kullanılmaz.
 - Baskı parçaları ve montaj: `hardware/3d/README.md`.

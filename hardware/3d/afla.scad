@@ -187,6 +187,8 @@ module post_head() {
     for (a = [-1, 1], b = [-1, 1]) translate([162 + a * 6, b * 14, -95]) cylinder(d = M4, h = 20);
     // IR bracket screws
     for (z = [0, 16]) translate([PLATE_X[0] - 11, 33, z]) rotate([0, 90, 0]) cylinder(d = M3, h = 20);
+    // UV torch clamp screws (M3 self-tapping into the plate)
+    for (z = [13, 21]) translate([PLATE_X[0] - e, 0, z]) rotate([0, 90, 0]) cylinder(d = M3_TAP, h = 8);
   }
 }
 
@@ -207,9 +209,25 @@ module post_column() {
 }
 
 // --- camera arm -------------------------------------------------------------
+// Hardware supplied by the user (approx., Dec 2026): G-Tek X52 webcam is
+// 120 x 35 mm and stays in its housing; UV-102 torch is ~100 mm long with a
+// ~20 mm body. Webcam depth, clip and lens offset are not measured yet: the
+// cradle is open at the front and accepts housings up to CAM_D_MAX deep.
+CAM_W = 120;
+CAM_H = 35;
+CAM_D_MAX = 42;        // max housing depth in the cradle (fits the 135 mm sweep)
+CAM_CLR = 0.3;         // clearance per side
+CAM_BACK_Z = 127;      // back of the webcam rests under the head plate
+CAM_PLATE_T = 4;
+CAM_WALL_T = 3;
+CAM_FLOOR_Z = CAM_BACK_Z - CAM_D_MAX;  // 86, bottom of the side walls
+UV_BODY_D = 20;
+UV_LEN = 100;
+UV_BORE = UV_BODY_D + 0.3;
+
 BOOM_Z = [104, 114];
-BOOM_X = [46, 110];   // stops short of the camera board, so any board and lens height fits
-HEAD_SCREWS = [52, 72];
+BOOM_X = [62, 110];   // clears the 120 mm wide webcam on the -x side
+HEAD_SCREWS = [66, 73];
 ARM_HALF = 13;
 module camera_arm() {
   difference() {
@@ -224,7 +242,7 @@ module camera_arm() {
     }
     xcyl(TUBE_D + 0.4, HUB_X[0] - 1, HUB_X[1] + 1);
     arm_gear_holes(M3_TAP, HUB_X[1] - 14, HUB_X[1] + 1);
-    for (x = HEAD_SCREWS) translate([x, 0, BOOM_Z[0] - e]) cylinder(d = M3, h = 20);  // head screws
+    for (x = HEAD_SCREWS) translate([x, 0, BOOM_Z[0] + 2]) cylinder(d = M3_TAP, h = 12);  // M3x25 head screws
   }
 }
 
@@ -275,37 +293,92 @@ module tray_coupler() {
 }
 
 // --- camera head ------------------------------------------------------------
-// USB camera board up to 38 x 38 mm with an M12 lens, on spacers above the
-// plate: M2 holes on 28 mm (32 mm boards) or 34 mm (38 mm boards). The spacers
-// take up the lens height, so the lens ends just above the 25 mm round yellow
-// long-pass filter. LEDs aimed at the tray centre (15.6 deg): white +x, a
-// driver board up to 28 x 40 mm; 365 nm UV -x, a 20 mm star board.
-LED_X = 28;
-LED_TILT = atan(LED_X / ARM_R);
-CAM_HOLES = [28, 34];
+// The webcam sits in an open-back cradle under the head plate; its front face
+// looks down at the mica. Side set screws (M3) grip the 120 mm casing, and the
+// cradle accepts housings up to CAM_D_MAX deep. The separate lamp plate
+// carries the 25.4 mm yellow long-pass filter (centred: verify the lens is
+// centred) and the white LED board (28 x 40 mm) angled at the tray centre.
+// The UV torch is fixed on the post (torch_clamp) so its 100 mm body never
+// enters the arm's 135 mm sweep.
+LAMP_T = 4;
+LAMP_Z = CAM_FLOOR_Z;           // 86, top of the lamp plate
+LAMP_BOTTOM = LAMP_Z - LAMP_T;  // 82
+LED_X = 32;
+LED_Z = LAMP_BOTTOM - 4;        // approx. emitting point for the tilt
+LED_TILT = atan(LED_X / LED_Z);
 module camera_head() {
-  z1 = BOOM_Z[0];
+  z1 = CAM_BACK_Z + CAM_PLATE_T;
   difference() {
     union() {
-      box([-45, 79], [-20, 20], [z1 - 5, z1]);
-      hull() {                                         // UV star wedge
-        translate([-LED_X, 0, z1 - 5]) rotate([0, -LED_TILT, 0]) translate([0, 0, -6]) cylinder(d = 24, h = 6);
-        translate([-LED_X, 0, z1 - 5]) cylinder(d = 24, h = 1);
+      box([-66, 76], [-20, 20], [CAM_BACK_Z, z1]);                 // head plate over the webcam
+      for (s = [-1, 1]) {
+        xw = s > 0 ? CAM_W / 2 + CAM_CLR : -(CAM_W / 2 + CAM_CLR + CAM_WALL_T);
+        box([xw, xw + CAM_WALL_T], [-19, 19], [CAM_FLOOR_Z, CAM_BACK_Z]);  // side wall
+        xb = s > 0 ? xw + CAM_WALL_T : xw - 4;
+        box([xb, xb + 4], [-4, 4], [CAM_FLOOR_Z, CAM_FLOOR_Z + 6]);        // lamp plate boss
+        for (yy = [-15.5, 15.5]) box([xb, xb + 4], [yy - 2, yy + 2], [108, 112]);  // set-screw bosses
       }
-      hull() {                                         // white LED board wedge, clears the filter ring
-        translate([LED_X, 0, z1 - 5]) rotate([0, LED_TILT, 0]) translate([-14, -20, -9]) cube([28, 40, 9]);
-        box([LED_X - 14, LED_X + 14], [-20, 20], [z1 - 5, z1 - 4]);
+      box([64, 76], [-13, 13], [BOOM_Z[1], CAM_BACK_Z]);           // riser to the boom
+    }
+    // side set-screw holes, outside into the pocket (M3 self-tapping)
+    for (s = [-1, 1]) {
+      x_in = CAM_W / 2 + CAM_CLR;
+      x0 = s > 0 ? x_in : -(x_in + CAM_WALL_T + 4);
+      x1 = s > 0 ? x_in + CAM_WALL_T + 4 : -x_in;
+      for (yy = [-15.5, 15.5]) translate([0, yy, 110]) xcyl(M3_TAP, x0, x1);
+    }
+    // lamp plate screws from below into the bottom bosses
+    for (s = [-1, 1]) translate([s * 65, 0, CAM_FLOOR_Z - 1]) cylinder(d = M3_TAP, h = 12);
+    // M3x25 head screws from the head plate into the boom
+    for (x = HEAD_SCREWS) translate([x, 0, BOOM_Z[1] - e]) cylinder(d = M3, h = z1 - BOOM_Z[1] + 2 * e);
+  }
+}
+
+module camera_lamp() {
+  z0 = LAMP_BOTTOM;
+  difference() {
+    union() {
+      box([-68, 68], [-20, 20], [z0, LAMP_Z]);                     // lamp plate
+      translate([0, 0, z0 - 8]) cylinder(d = 32, h = 8);           // filter ring
+      hull() {                                                     // white LED board wedge
+        translate([LED_X, 0, z0 - 2]) rotate([0, LED_TILT, 0]) translate([-14, -20, -9]) cube([28, 40, 9]);
+        box([LED_X - 14, LED_X + 14], [-20, 20], [z0 - 1, z0]);
       }
-      translate([0, 0, z1 - 9]) cylinder(d = 30, h = 4);  // filter ring
     }
-    translate([0, 0, z1 - 20]) cylinder(d = 16, h = 30);   // lens
-    translate([0, 0, z1 - 20]) cylinder(d = 25.4, h = 13.2);  // filter slot (glue)
-    for (p = CAM_HOLES, a = [-1, 1], b = [-1, 1]) translate([a * p / 2, b * p / 2, z1 - 5]) cylinder(d = 1.7, h = 20);  // M2 self-tapping
-    for (x = HEAD_SCREWS) translate([x, 0, z1 - 10]) cylinder(d = M3, h = 20);
-    translate([-LED_X, 0, z1 - 5]) rotate([0, -LED_TILT, 0]) {
-      translate([0, 0, -6 - e]) cylinder(d = 20.4, h = 1.2);      // star seat (thermal glue)
-      for (a = [0, 180]) rotate(a) translate([0, 7.5, -10]) cylinder(d = 2.5, h = 20);  // wires
+    translate([0, 0, LAMP_Z - 1]) cylinder(d = 22, h = LAMP_T + 2);        // lens opening
+    translate([0, 0, z0 - 9]) cylinder(d = 25.5, h = 9 + e);               // filter pocket (glue, from below)
+    for (s = [-1, 1]) translate([s * 65, 0, z0 - 1]) cylinder(d = M3, h = LAMP_T + 2);
+    for (yy = [-8, 8]) translate([LED_X, yy, z0 - 12]) cylinder(d = 3, h = 20);  // LED wires
+  }
+}
+
+// --- UV torch clamp -----------------------------------------------------------
+// UV-102 torch fixed on the post plate, aimed at the tray centre. The 100 mm
+// body stays out of the arm's sweep; an M3 pinch screw holds the ~20 mm barrel
+// and the torch slides along the ring so its head can be positioned.
+UV_POS = [128, 0, 48];                          // centre of the clamp ring
+UV_DIR = [-UV_POS[0], -UV_POS[1], -UV_POS[2]];  // towards the tray centre
+UV_ROT = atan2(UV_DIR[0], UV_DIR[2]);
+module torch_clamp() {
+  difference() {
+    union() {
+      translate(UV_POS) rotate([0, UV_ROT, 0]) {
+        translate([0, 0, -7]) cylinder(d = 30, h = 14);
+        for (s = [-1, 1]) translate([s * 4.5, -18, 0]) cube([6.5, 8, 14], center = true);  // pinch tabs
+      }
+      box([142, 146], [-7, 7], [9, 25]);                          // foot on the post plate
+      hull() {
+        box([142, 146], [-7, 7], [9, 25]);
+        translate(UV_POS) rotate([0, UV_ROT, 0]) translate([-20, -5, -7]) cube([7, 10, 14]);
+      }
     }
+    translate(UV_POS) rotate([0, UV_ROT, 0]) {
+      translate([0, 0, -8]) cylinder(d = UV_BORE, h = 16);        // barrel bore
+      translate([-1.25, -16, -8]) cube([2.5, 17, 16]);            // slit at local -y
+      translate([-9, -18, 0]) rotate([0, 90, 0]) cylinder(d = M3, h = 18);   // pinch screw
+      translate([-8.5, -18, 0]) rotate([0, 90, 0]) cylinder(d = M3_NUT, h = 3, $fn = 6);
+    }
+    for (z = [13, 21]) translate([141, 0, z]) rotate([0, 90, 0]) cylinder(d = M3, h = 10);  // M3x16 to the plate
   }
 }
 
@@ -375,16 +448,18 @@ else if (part == "arm_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, 0]) a
 else if (part == "servo_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, GEAR_CD]) servo_gear();   // horn seat up
 else if (part == "hub_collar") rotate([0, -90, 0]) translate([-TUBE_X[0], 0, 0]) hub_collar();
 else if (part == "tray_coupler") rotate([0, 90, 0]) translate([-(TRAY_SERVO_TOP - SERVO_TOP_TO_HORN), 0, 0]) tray_coupler();
-else if (part == "camera_head") rotate([180, 0, 0]) translate([0, 0, -BOOM_Z[0]]) camera_head();
+else if (part == "camera_head") translate([0, 0, CAM_BACK_Z + CAM_PLATE_T]) rotate([180, 0, 0]) camera_head();
+else if (part == "camera_lamp") translate([0, 0, LAMP_Z]) rotate([180, 0, 0]) camera_lamp();
+else if (part == "torch_clamp") rotate([0, 90, 0]) translate([-PLATE_X[0], 0, 0]) torch_clamp();
 else if (part == "ir_bracket") rotate([90, 0, 0]) translate([0, -30, 0]) ir_bracket();
 else if (part == "rail") translate([0, 0, RAIL_T]) rotate([RAIL_ANG, 0, 0]) translate([0, 0, -RIDGE_Z]) rail();
 else if (part == "rail_stand") translate([0, 0, AXIS_Z]) rail_stand();
 // machine coordinates, one part at a time (used by view.py)
 else if (part == "m_tray_frame") rotate([-tray_deg, 0, 0]) tray_frame();
 else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
-else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); }
+else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); torch_clamp(); }
 else if (part == "m_ir") { ir_bracket(); translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45); }
-else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }
+else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); camera_lamp(); }
 else if (part == "m_servo_gear") servo_gear();
 else if (part == "m_servos") { servo(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo(ARM_SERVO_TOP, -1); }
 else if (part == "m_rail_clean") rail();
@@ -398,8 +473,9 @@ module assembly() {
   color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-MICA_T, 0]);
   color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
   color("dimgray") { post_head(); post_column(); hub_collar(); ir_bracket(); }
+  color("black") torch_clamp();
   color("steelblue") tray_coupler();
-  color("darkslategray") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); }
+  color("darkslategray") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); camera_lamp(); }
   color("orange") servo_gear();
   color("seagreen") rail();
   color("royalblue") rotate([0, 0, 180]) rail();
