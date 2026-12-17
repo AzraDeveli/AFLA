@@ -103,7 +103,7 @@ flowchart LR
 | L298N + DC motor + bant | `TrackController` yüzey hızı, 0,06 m/s |
 | MG996R (tabla) | Eklem konum kontrolcüsü, 350°/s dönüş hızı sınırıyla |
 | MG996R (kamera kolu) | Tabla menteşesiyle eş eksenli eklem, aynı hız sınırı; 0° üst, 180° alt |
-| Mika tabla | Gri çerçeve + saydam görsel (42 × 64 mm pencere), 18 mm stoper, ray tarafında 2 mm rampalı çıkıntı |
+| Mika tabla | Gri çerçeve (`x = −16,5..66 mm`, `y = ±40 mm`) + saydam görsel (68 × 64 mm pencere, 71 × 71 × 3 mm mika), 18 mm stoper (`x = 60..66 mm`), ray tarafında 2 mm rampalı çıkıntı |
 | Sağ / sol raylar | Çatı biçimli ayırıcı, sırtı eksenden 135 mm aşağıda |
 | E18-D80NK IR | +y üstünde sabit, bant ucunun hemen ilerisine 42° eğik 7×3 ışınlı `gpu_lidar`, 2 tarama debounce |
 | Kapak switch / acil stop | `/afla/sim/lid_closed`, `/afla/sim/estop` konuları |
@@ -172,7 +172,12 @@ Simülasyonda bu tasarımdan çıkan dersler:
   kalıyor; bu, tabla sürtünmesi 0,25 ya da 0,7 iken aynı. Bant ucu ortaya
   18 mm'ye getirildi, tabla bant yönünde kısaltıldı. İncir artık ortadan
   en fazla 5 mm sapıyor (`rest_x_mm_min_mean_max`). Enine sapma (±9 mm)
-  incirin banda bırakıldığı yerden gelir.
+  incirin banda bırakıldığı yerden gelir. Mika 71 × 71 × 3 mm'ye büyüyünce
+  (17 Aralık 2026) tabla yalnızca +x yönünde uzadı (`x = −16,5..66 mm`);
+  bant ucu −18 mm'de, bant tarafındaki 3 mm çerçeve ve 1,5 mm boşluk aynı
+  kaldı. İncir yine bant ucunun ~17 mm ilerisinde, `x ≈ −1 mm`'de (kamera
+  ekseninde) durur; yeni tablanın geometrik ortası `x = 24,75 mm` olduğu
+  için fig ortada değil, bant tarafına 13,5 mm uzaktadır.
 - **Çerçeve bant tarafında ince (3 mm).** İlk düzende çerçeve 8 mm
   iken kenardaki incirin altı opak çerçevenin üstüne geliyordu.
 
@@ -260,6 +265,11 @@ koşuldu (12 Aralık 2026): yine 6/6 yakalama, 0/14 yanlış ret, 0 düşen,
 İncir ortada, tabla eğimi 55° (12 Aralık 2026),
 `sim/run.sh --gui --figs 60 --seed 11 --hidden 0.4`: 18/18 yakalama (lekesi
 altta olan 4/4), 0/42 yanlış ret, 0 düşen, 9,9 incir/dk.
+
+71 × 71 × 3 mm mika ve uzun tabla ile kısa doğrulama koşusu (17 Aralık 2026,
+`sim/run.sh --figs 5 --seed 42`, CPU): 5/5 ayıklama, 0 yanlış ret, 0 düşen;
+incirlerin tablada kalış x'i −2,0..−0,1 mm (ortalama −1,1), y'i −7,2..5,0 mm
+— kamera ekseninde ortada.
 
 ### Tek kameralı eski düzen (28 Kasım 2026)
 

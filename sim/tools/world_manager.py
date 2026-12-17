@@ -47,6 +47,8 @@ from fig_mesh import FigMesh
 SPAWN_X, SPAWN_Z = -0.40, 0.265
 SPAWN_CLEAR_X = -0.31          # next fig only when the last one passed this x
 TRAY_Z = 0.22                  # tray top = axis of the tray hinge and camera arm
+TRAY_X = (-0.0165, 0.066)      # printed frame along the belt (71 mm mica)
+TRAY_HALF_Y = 0.04             # printed frame across the belt (80 mm wide)
 CLEAN_RAIL_Y, SUSPECT_RAIL_Y = 0.06, -0.06
 RAIL_TOP_Z = 0.12              # a fig below this, beyond the rail y, is on that rail
 SETTLE_S = 0.8                 # fig must rest on a rail this long to count
@@ -259,7 +261,7 @@ class WorldManager:
                     continue
                 last, fig.pos = fig.pos, (p.position.x, p.position.y, p.position.z)
                 x, y, z = fig.pos
-                if abs(x) < 0.04 and abs(y) < 0.04 and TRAY_Z - 0.01 < z < TRAY_Z + 0.02:
+                if TRAY_X[0] < x < TRAY_X[1] and abs(y) < TRAY_HALF_Y and TRAY_Z - 0.01 < z < TRAY_Z + 0.02:
                     # on the (level) tray: which face points up?
                     q = p.orientation
                     up_z = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)  # body z-axis, world z part
@@ -322,7 +324,7 @@ class WorldManager:
             "figs_upside_down": sum(f.upside_down for f in done),
             "sugar_figs_rejected": f"{sum(f.outcome == 'suspect_rail' for f in sugar)}/{len(sugar)}",
             "recall_by_strength": by_strength,
-            # 0 = tray centre; x along the belt, y across it
+            # 0 = tray origin (hinge/camera axis, where the fig rests); x along the belt, y across it
             "rest_x_mm_min_mean_max": [round(k(p[0] for p in rest) * 1000, 1) for k in (min, _mean, max)] if rest else None,
             "rest_y_mm_min_mean_max": [round(k(p[1] for p in rest) * 1000, 1) for k in (min, _mean, max)] if rest else None,
             "throughput_figs_per_min": round(len(done) / elapsed * 60, 1),
