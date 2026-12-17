@@ -345,8 +345,8 @@ module camera_lamp() {
         box([LED_X - 14, LED_X + 14], [-20, 20], [z0 - 1, z0]);
       }
     }
-    translate([0, 0, LAMP_Z - 1]) cylinder(d = 22, h = LAMP_T + 2);        // lens opening
-    translate([0, 0, z0 - 9]) cylinder(d = 25.5, h = 9 + e);               // filter pocket (glue, from below)
+    translate([0, 0, z0 - 1]) cylinder(d = 22, h = LAMP_T + 2);            // lens opening through the plate
+    translate([0, 0, z0 - 9]) cylinder(d = 25.6, h = 9 + e);               // filter pocket in the ring (Ø25.4 glued from below)
     for (s = [-1, 1]) translate([s * 65, 0, z0 - 1]) cylinder(d = M3, h = LAMP_T + 2);
     for (yy = [-8, 8]) translate([LED_X, yy, z0 - 12]) cylinder(d = 3, h = 20);  // LED wires
   }
@@ -460,6 +460,19 @@ else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 
 else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); torch_clamp(); }
 else if (part == "m_ir") { ir_bracket(); translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45); }
 else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); camera_lamp(); }
+// separate machine-coordinate pieces for the coloured assembly views
+else if (part == "m_camera_arm") rotate([arm_deg, 0, 0]) camera_arm();
+else if (part == "m_arm_gear") rotate([arm_deg, 0, 0]) arm_gear();
+else if (part == "m_camera_head") rotate([arm_deg, 0, 0]) camera_head();
+else if (part == "m_camera_lamp") rotate([arm_deg, 0, 0]) camera_lamp();
+else if (part == "m_post_head") post_head();
+else if (part == "m_torch_clamp") torch_clamp();
+else if (part == "m_dummy_webcam") rotate([arm_deg, 0, 0])
+  box([-CAM_W / 2, CAM_W / 2], [-CAM_H / 2, CAM_H / 2], [CAM_BACK_Z - 35, CAM_BACK_Z]);
+else if (part == "m_dummy_torch") translate(UV_POS) rotate([0, UV_ROT, 0]) translate([0, 0, -UV_LEN / 2]) cylinder(d = UV_BODY_D, h = UV_LEN);
+else if (part == "m_dummy_filter") translate([0, 0, LAMP_BOTTOM - 4]) cylinder(d = 25.4, h = 1.5);
+else if (part == "m_dummy_led") rotate([arm_deg, 0, 0]) translate([LED_X, 0, LAMP_BOTTOM - 2]) rotate([0, LED_TILT, 0])
+  translate([-14, -20, -9.7]) cube([28, 40, 1.4]);
 else if (part == "m_servo_gear") servo_gear();
 else if (part == "m_servos") { servo(TRAY_SERVO_TOP); translate([0, 0, -GEAR_CD]) servo(ARM_SERVO_TOP, -1); }
 else if (part == "m_rail_clean") rail();

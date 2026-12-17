@@ -37,7 +37,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `tray_frame.stl` | 1 | 103 × 80 × 24 | 24 cm³ | Yok | **Açık gri, opak** bas: dedektör tablayı çerçevenin nötr gri rengiyle bulur. Üst yüz yukarı. 71 × 71 × 3 mm mika cebi (kenar başına 0,3 mm boşluk, 3,3 mm derinlik, üst yüz çerçeveyle aynı hizada). Stoper 18 mm; ray tarafındaki iki kenarda 2 mm'lik, içe doğru 20° rampalı çıkıntı (`LIP_H`, `LIP_RUN`). |
 | `camera_arm.stl` | 1 | 60 × 127 × 26 | 51 cm³ | Yok | Yan yatık basılır; göbek deliği yatay. %40 dolgu, 4 duvar. Bom −x ucunda 120 mm'lik webcam için kısaltıldı (x = 62..110); kafa vidaları için 2 × M3 diş açma deliği. |
 | `camera_head.stl` | 1 | 143 × 40 × 46 | 37 cm³ | Yok | Ters basılır (arka plaka yatağa, yuvalar yukarı). Mat siyah PETG. G-Tek X52 kasası 120 × 35 mm, 42 mm derinliğe kadar; 4 × M3 yandan sıkma vidası. Kamera arkası plakaya yaslanır, lens aşağı bakar. |
-| `camera_lamp.stl` | 1 | 136 × 40 × 20 | 36 cm³ | Yok | Ters basılır (plaka yatağa, filtre halkası ve LED takozu yukarı). Mat siyah PETG. Ø25,4 mm sarı uzun dalga geçiren filtre yuvası (alttan yapıştırılır) ve 28 × 40 mm beyaz LED kartı yuvası. `camera_head` altına 2 × M3×12 ile bağlanır. |
+| `camera_lamp.stl` | 1 | 136 × 40 × 20 | 35 cm³ | Yok | Ters basılır (plaka yatağa, filtre halkası ve LED takozu yukarı). Mat siyah PETG. Merkezde plakayı tamamen geçen Ø22 mm lens deliği var; Ø25,4 mm sarı filtre halkaya alttan sokulup plaka omzuna dayanır. 28 × 40 mm beyaz LED kartı yuvası. `camera_head` altına 2 × M3×12 ile bağlanır. |
 | `torch_clamp.stl` | 1 | 56 × 37 × 30 | 10 cm³ | Yok | Yeni: UV-102 fenerini direk plakasının önüne sabitler, tabla ortasına bakar. Ø20,3 mm gövde yuvası, M3 sıkma vidası, 2 × M3×16 ile plakaya. Mat siyah PETG. |
 | `arm_gear.stl` | 1 | Ø48 × 8 | 10 cm³ | Yok | 30 diş, modül 1,5. %100 dolgu. |
 | `servo_gear.stl` | 1 | Ø48 × 8 | 12 cm³ | Yok | Aynı dişli; Ø20 servo boynuzu yuvalı, yuva yukarı bakar. %100 dolgu. |
@@ -49,9 +49,19 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `rail.stl` | **2** | 86 × 214 × 21 | 75 cm³ | Yok | Aynı parça; ikincisi montajda 180° çevrilir. Siyah, yeşil veya mavi basın (kırmızı / kahverengi / gri olmasın, mikadan görünür). |
 | `rail_stand.stl` | 1 | 100 × 80 × 74 | 169 cm³ | **Var** (68 mm'lik iç köprü) | Ray sırtını taşıyan A ayak. %20 dolgu. |
 
-Toplam ≈ 813 cm³ (tam dolu ≈ 1,05 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
+Toplam ≈ 812 cm³ (tam dolu ≈ 1,03 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
 3 duvar, aksi yazmıyorsa %30 dolgu. Boyutlar 220 × 220 × 250 mm tablaya
 (Ender 3 sınıfı) sığar.
+
+**Renkli montaj görselleri (baskı dosyası değil):** STL formatı parça başına renk
+taşımaz. Renkleri görmek için `stl/afla_kamera_montaji.3mf` (kamera kafası,
+lamba, fener kelepçesi + temsili webcam/fener/filtre/LED) ve
+`stl/afla_istasyon_montaji.3mf` (tüm istasyon) 3MF olarak eklendi;
+`stl/afla_kamera_montaji.stl` aynı kafanın tek parça renksiz birleşik STL'sidir.
+Önizlemeler `img/camera_assembly_*.png` dosyalarında: `below` açık lens deliğini
+ve filtre halkasını, `exploded` webcam → kafa → lamba → LED/filtre sırasını
+gösterir. 3MF/STL içindeki webcam, fener, filtre ve LED temsili ölçü bloklarıdır;
+basılacak parçalar tek tek STL dosyalarıdır.
 
 ## Satın alınacak / kesilecek
 
@@ -86,14 +96,17 @@ Toplam ≈ 813 cm³ (tam dolu ≈ 1,05 kg PETG: ≈ 30 g açık gri, gerisi siya
 5. **Tabla mili:** kaplini 4 × M3×16 ile boynuza bağlayın, boynuzun orta
    vidasını kaplinin deliğinden sıkın. Mili tüpün içinden kapline sokun, delip
    M3×20 ve somunla sabitleyin. Tabla yatayken servo 90°.
-6. **Kamera kafası:** filtroyu `camera_lamp` halkasına alttan yapıştırın,
-   beyaz LED kartını takozun eğik yüzüne termal bantla yapıştırın ve kablolarını
-   deliklerinden geçirin. `camera_lamp`'ı `camera_head` altına 2 × M3×12 ile
-   vidalayın. Webcam'i kasasından sökmeden yuvaya yerleştirin (ön yüz ve lens
-   aşağı, arkası plakaya yaslı); 4 × M3 yan sıkma vidasını webcam'e zarar
-   vermeyecek kadar sıkın. Kafayı bomun ucuna üstten 2 × M3×25 ile bağlayın.
-   USB kablosunu bomun üstünden götürüp bağlayın; göbek çevresinde gevşek bir
-   ilmek bırakın.
+6. **Kamera kafası:** sarı filtreyi `camera_lamp` halkasına alttan içeri
+   itip plaka omzuna dayayın ve alt kenardan yapıştırın (plakanın merkezindeki
+   Ø22 mm delik açıktır; kamera bu delikten filtreye bakar). Beyaz LED kartını
+   takozun eğik yüzüne termal bantla yapıştırın ve kablolarını deliklerinden
+   geçirin; beyaz LED kontrol yazılımındaki `white` karesi için gereklidir
+   (`dark`/`white`/`uv` üçlü çekim). `camera_lamp`'ı `camera_head` altına
+   2 × M3×12 ile vidalayın. Webcam'i kasasından sökmeden yuvaya yerleştirin
+   (ön yüz ve lens aşağı, arkası plakaya yaslı); 4 × M3 yan sıkma vidasını
+   webcam'e zarar vermeyecek kadar sıkın. Kafayı bomun ucuna üstten 2 × M3×25
+   ile bağlayın. USB kablosunu bomun üstünden götürüp bağlayın; göbek
+   çevresinde gevşek bir ilmek bırakın.
 7. **UV fener:** `torch_clamp`'i direk plakasının ön yüzüne (x = 146, y = 0)
    2 × M3×16 ile vidalayın. UV-102'yi Ø20,3 mm halkaya geçirip tabla ortasına
    nişan alacak şekilde ayarlayın ve M3 sıkma vidasını sıkın. Fener kelepçeye
