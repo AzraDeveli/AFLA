@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Arduino UNO Q ile kuru incirde aflatoksin şüphesi taşıyan meyveleri<br>
+  Kuru incirde aflatoksin şüphesi taşıyan meyveleri<br>
   UV ışık ve yapay zekâ ile otomatik ayıran, düşük maliyetli açık kaynak ünite.
 </p>
 
@@ -54,7 +54,7 @@ UV − karanlık farkında tamamen kaybolur. Şeker lekeleri beyaz ışıkta par
 ama floresans vermez, enfekte incirdeki lekeler ise UV altında
 yeşilimsi-sarı yanar.*
 
-UNO Q'nun iki işlemcisi iş bölümü yapar:
+Şu anki kartımızın (UNO Q) iki işlemcisi iş bölümü yapar:
 
 | | STM32U585 (MCU) | Qualcomm QRB2210 (Linux) |
 |---|---|---|
@@ -67,7 +67,7 @@ kapanır, incir güvenli tarafa (şüpheli kutusu) gider ve bant durur.
 
 ## Hızlı başlangıç
 
-**UNO Q:** `app/` klasörü bir Arduino App Lab uygulamasıdır; App Lab'de açıp
+**Kart (donanım):** `app/` klasörü bir Arduino App Lab uygulamasıdır; App Lab'de açıp
 çalıştırmak yeterlidir. Bkz. [docs/deploy-unoq.md](docs/deploy-unoq.md).
 
 **Simülasyon (donanımsız):** Gazebo simülasyonu `simulation` dalındadır,
