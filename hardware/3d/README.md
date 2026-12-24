@@ -41,7 +41,8 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `torch_clamp.stl` | 1 | 56 × 37 × 30 | 10 cm³ | Yok | Yeni: UV-102 fenerini direk plakasının önüne sabitler, tabla ortasına bakar. Ø20,3 mm gövde yuvası, M3 sıkma vidası, 2 × M3×16 ile plakaya. Mat siyah PETG. |
 | `arm_gear.stl` | 1 | Ø48 × 8 | 10 cm³ | Yok | 30 diş, modül 1,5. %100 dolgu. |
 | `servo_gear.stl` | 1 | Ø48 × 8 | 12 cm³ | Yok | Aynı dişli; Ø20 servo boynuzu yuvalı, yuva yukarı bakar. %100 dolgu. |
-| `hub_collar.stl` | 1 | Ø26 × 6 | 2 cm³ | Yok | Kolu tüpte tutan bilezik. |
+| `arm_cap.stl` | 1 | Ø36 × 12 | 9 cm³ | Yok | Kolun tüpten çıkmasını önleyen geniş uç kapağı ([kesit](img/arm_cap_section.png)). Küçük yüzü yatağa basılır. Mil ortasından geçer; 3 × M3×8 tüpe dıştan bastırır. |
+| `hub_collar.stl` | (1) | Ø26 × 6 | 2 cm³ | Yok | `arm_cap` yerine kullanılabilen eski dar bilezik; ikisi birlikte takılmaz. |
 | `tray_coupler.stl` | 1 | Ø20 × 14 | 3 cm³ | Yok | 8 mm mil → tabla servosu boynuzu. %100 dolgu. |
 | `post_head.stl` | 1 | 92 × 78 × 134 | 86 cm³ | **Var** (tüp ve servo braketi altı) | Ayağı üstünde basılır. Tüp, iki servo yuvası, IR braketi oturağı ve fener kelepçesi için 2 × M3 diş açma deliği (x = 146, z = 13 / 21). %40 dolgu. |
 | `post_column.stl` | 1 | 80 × 90 × 132 | 205 cm³ | Yok | Zemine 4 × M4 ile vidalanır. %25 dolgu. |
@@ -50,7 +51,7 @@ eder; PLA kabinde ısınan UV LED'in yanında yumuşar).
 | `rail_stand.stl` | 1 | 100 × 80 × 74 | 169 cm³ | **Var** (68 mm'lik iç köprü) | Ray sırtını taşıyan A ayak. %20 dolgu. |
 | `electronics_tray.stl` | 1 | 200 × 112 × 24 | 82 cm³ | Yok | T3 Gemstone O1'in **resmi korumalı kasası** (105,4 × 85,4 × 25 mm; fanlı üst kapak 97,4 mm) için açık yuva. Sağdaki 10 mm M3 ızgarası L298N, XL4015 ve LED sürücüsünü vidalemek/zip tie ile bağlamak için. Arka flanşta 2 × M4 anahtar deliği; masaya lastik ayaklarla veya 3 mm kontrplak ara plakaya asılır. PETG, desteksiz. |
 
-Toplam ≈ 894 cm³ (tam dolu ≈ 1,13 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
+Toplam ≈ 901 cm³ (`arm_cap` ile, `hub_collar` hariç; tam dolu ≈ 1,14 kg PETG: ≈ 30 g açık gri, gerisi siyah). Ortak ayarlar: 0,2 mm katman, 0,4 mm meme,
 3 duvar, aksi yazmıyorsa %30 dolgu. Boyutlar 220 × 220 × 250 mm tablaya
 (Ender 3 sınıfı) sığar.
 
@@ -77,7 +78,7 @@ T3 kasası, L298N ve XL4015 yerleşimini temsili olarak gösterir.
 | Fenerix UV-102 365 nm UV fener | 1 | Kullanıcı ölçüsü ≈ 100 mm uzunluk, ≈ Ø20 mm gövde; Ø20,3 mm kelepçe. Kafa çapı, düğme yeri ve pil tipi henüz ölçülmedi. |
 | Sarı uzun dalga geçiren filtre, Ø25,4 | 1 | `camera_lamp` içindeki yuvaya alttan yapıştırılır. |
 | Beyaz LED kartı (sürücülü, 28 × 40 mm) | 1 | `camera_lamp` takozuna termal bantla; ışık tabla ortasına bakar. UV sürücüsü/fener sürücüsü bu tasarımda kullanılmıyor. |
-| M3 vida + somun | ~35 | Kol dişlisi 4 × M3×20, kafa 2 × M3×25 (üstten), kamera yan sıkma 4 × M3×8, lamba 2 × M3×12, fener kelepçesi 2 × M3×16 + 1 × M3 sıkma, kaplin 4 × M3×16 + 1 × M3×20, servo dişlisi 4 × M3×8, tabla mili M3×16, bilezik M3×8. |
+| M3 vida + somun | ~35 | Kol dişlisi 4 × M3×20, kafa 2 × M3×25 (üstten), kamera yan sıkma 4 × M3×8, lamba 2 × M3×12, fener kelepçesi 2 × M3×16 + 1 × M3 sıkma, kaplin 4 × M3×16 + 1 × M3×20, servo dişlisi 4 × M3×8, tabla mili M3×16, uç kapağı 3 × M3×8. |
 | M4 vida | 8 | Direk başı ↔ kolon, kolon ↔ zemin. |
 | T3 Gemstone O1 korumalı kasa | 1 takım | Resmi `t3-gem-o1-protective-case.zip`: `Bottom_Part.stl` + `Top_Part_Suitable_for_cooling_fan.stl`. 6 × M2.5 vida. Fanlı üst kapak ağır YOLO kullanımı için önerilir. |
 | Lastik ayak | 4 | Ø10 mm, `electronics_tray` altındaki 1,5 mm derin yuvalara. |
@@ -99,7 +100,7 @@ T3 kasası, L298N ve XL4015 yerleşimini temsili olarak gösterir.
    açılışta tabla servosunu 90°'ye, kol servosunu 0°'ye götürür. Boynuzları
    bu konumda takın.
 4. **Kol:** dişliyi kol göbeğine 4 × M3×20 ile bağlayın, kolu tüpe geçirin,
-   bileziği tüpün ucuna sıkın. Servo dişlisini boynuza vidalayın; iki dişli
+   `arm_cap`'i tüpün ucuna dayanana kadar itip 3 × M3×8 ile hafifçe sıkın. Servo dişlisini boynuza vidalayın; iki dişli
    45 mm eksen mesafesiyle kavrar (1:1, servonun 180°'si = kolun 180°'si).
 5. **Tabla mili:** kaplini 4 × M3×16 ile boynuza bağlayın, boynuzun orta
    vidasını kaplinin deliğinden sıkın. Mili tüpün içinden kapline sokun, delip

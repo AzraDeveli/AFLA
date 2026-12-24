@@ -300,6 +300,28 @@ module hub_collar() {
   }
 }
 
+// Wide end cap, used instead of hub_collar: keeps the arm on the tube. The
+// rod fills the tube's bore, so the cap goes over the tube end and lets the rod
+// through. Its front stops 1.5 mm short of the tray boss, so with the rod
+// bolted in place it cannot come off even if its three M3x8 work loose.
+CAP_X0 = TRAY_X[1] + 20 + 1.5;
+CAP_D = 36;
+module arm_cap() {
+  x1 = HUB_X[0] - 0.3;
+  difference() {
+    union() {
+      translate([CAP_X0, 0, 0]) rotate([0, 90, 0]) cylinder(d1 = CAP_D - 12, d2 = CAP_D, h = 6);
+      xcyl(CAP_D, CAP_X0 + 6 - e, x1);
+    }
+    xcyl(SHAFT_D + 1, CAP_X0 - 1, x1);                 // rod, never touches
+    xcyl(TUBE_D + 0.2, TUBE_X[0], x1 + 1);             // seat, shoulder on the tube end
+    for (a = [0:120:240]) rotate([a, 0, 0]) translate([TUBE_X[0] + 2, 0, 0]) {
+      cylinder(d = M3_TAP, h = CAP_D);
+      translate([0, 0, 15]) cylinder(d = 6.2, h = CAP_D);  // recessed screw head
+    }
+  }
+}
+
 // tray coupler: 8 mm rod -> 25T aluminium disc horn of the tray servo. Four
 // M3x16 run its full length into the horn; the horn's centre screw is reached
 // through the bore. An M3x20 crosses the drilled rod.
@@ -514,6 +536,7 @@ else if (part == "camera_arm") rotate([90, 0, 0]) translate([0, ARM_HALF, 0]) ca
 else if (part == "arm_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, 0]) arm_gear();
 else if (part == "servo_gear") rotate([0, -90, 0]) translate([-GEAR_X[0], 0, GEAR_CD]) servo_gear();   // horn seat up
 else if (part == "hub_collar") rotate([0, -90, 0]) translate([-TUBE_X[0], 0, 0]) hub_collar();
+else if (part == "arm_cap") rotate([0, -90, 0]) translate([-CAP_X0, 0, 0]) arm_cap();   // small face down
 else if (part == "tray_coupler") rotate([0, 90, 0]) translate([-(TRAY_SERVO_TOP - SERVO_TOP_TO_HORN), 0, 0]) tray_coupler();
 else if (part == "camera_head") translate([0, 0, CAM_BACK_Z + CAM_PLATE_T]) rotate([180, 0, 0]) camera_head();
 else if (part == "camera_lamp") translate([0, 0, LAMP_Z]) rotate([180, 0, 0]) camera_lamp();
@@ -524,7 +547,7 @@ else if (part == "rail_stand") translate([0, 0, AXIS_Z]) rail_stand();
 // machine coordinates, one part at a time (used by view.py)
 else if (part == "m_tray_frame") rotate([-tray_deg, 0, 0]) tray_frame();
 else if (part == "m_shaft") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
-else if (part == "m_post") { post_head(); post_column(); hub_collar(); tray_coupler(); torch_clamp(); }
+else if (part == "m_post") { post_head(); post_column(); arm_cap(); tray_coupler(); torch_clamp(); }
 else if (part == "m_ir") { ir_bracket(); translate(IR_POS) rotate([-IR_DIR_DEG, 0, 0]) translate([0, 0, -5]) cylinder(d = 18, h = 45); }
 else if (part == "m_arm") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); camera_lamp(); }
 // separate machine-coordinate pieces for the coloured assembly views
@@ -552,7 +575,7 @@ module assembly() {
   color("gainsboro") rotate([-tray_deg, 0, 0]) tray_frame();
   color([0.85, 0.8, 0.6, 0.35]) rotate([-tray_deg, 0, 0]) box(MICA_X, [-MICA_Y / 2, MICA_Y / 2], [-MICA_T, 0]);
   color("silver") rotate([-tray_deg, 0, 0]) xcyl(SHAFT_D, TRAY_X[1] + 4, TRAY_SERVO_TOP - 10);
-  color("dimgray") { post_head(); post_column(); hub_collar(); ir_bracket(); }
+  color("dimgray") { post_head(); post_column(); arm_cap(); ir_bracket(); }
   color("black") torch_clamp();
   color("steelblue") tray_coupler();
   color("darkslategray") rotate([arm_deg, 0, 0]) { camera_arm(); arm_gear(); camera_head(); camera_lamp(); }

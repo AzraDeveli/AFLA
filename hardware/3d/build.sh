@@ -7,7 +7,7 @@
 #   hardware/3d/build.sh rail       one part
 set -euo pipefail
 cd "$(dirname "$0")"
-PARTS=(tray_frame post_head post_column camera_arm arm_gear servo_gear hub_collar
+PARTS=(tray_frame post_head post_column camera_arm arm_gear servo_gear hub_collar arm_cap
        tray_coupler camera_head camera_lamp torch_clamp ir_bracket rail rail_stand
        electronics_tray)
 [[ $# -gt 0 ]] && PARTS=("$@")
