@@ -344,6 +344,74 @@ docker exec afla-sim python3 /afla/sim/tools/snapshot.py --figs 3 --out /afla/si
 Çalışan simülasyonda sonraki 3 incir için karanlık / beyaz / UV / UV−karanlık
 karelerini ve genel bakış kamerasını (`/afla/sim/overview`) kaydeder.
 
+## Roboflow için sentetik veri seti
+
+`sim/results/<koşu>/media` altındaki görseller uygulamanın panel kayıtlarıdır:
+beyaz ve floresans karesi yan yana birleşiktir, üzerine dedektörün kutuları,
+sıra numarası ve karar şeridi çizilmiştir. Bu yüzden eğitim verisi olarak
+kullanılamazlar.
+
+Eğitim verisi için `sim/tools/synth_dataset.py` kullanılır. Gazebo, Docker
+veya GPU gerekmez, yalnızca Python + NumPy + OpenCV yeterlidir. Simülasyondaki
+incir modeli (`fig_mesh.py`) kabin tablası üzerinde, karanlık / beyaz / 365 nm
+UV ışığı altında ve sarı uzun geçiren filtrenin arkasından render edilir.
+Enfekte incirlerde BGY (parlak yeşilimsi-sarı) lekeler bulunur. Kareler
+çizimsizdir ve etiketler otomatik yazılır: renderer hangi pikselin incir,
+hangisinin **görünen** bir BGY lekesi olduğunu bildiği için elle kutu çizmek
+gerekmez.
+
+```bash
+python3 sim/tools/synth_dataset.py --figs 60 --views 8 --zip            # 480 görüntü
+python3 sim/tools/synth_dataset.py --figs 5 --views 2 --preview --out /tmp/bak   # hızlı bakış
+python3 sim/tools/synth_dataset.py --task detect --input uv --names incir,bgy  # kutu, ham UV karesi
+```
+
+Varsayılanlar uygulamayla aynıdır: sınıflar 0 = `fig`, 1 = `fluorescence`
+(alfabetik sırada; Roboflow dışa aktarırken sınıfları alfabetik
+numaralandırır), görüntüler uygulamanın model girdisiyle aynı fonksiyonlarla
+(`afla.imaging.fluorescence_image` + `fused_image`) birleştirilir.
+
+`--task segment` (varsayılan) poligon, `--task detect` kutu yazar.
+Ultralytics bir *detect* modelini poligon etiketlerle de eğitir (her poligonun
+kutusunu kullanır); uygulamanın ONNX okuyucusu yalnızca kutu çıktısını okur. Poligonlar
+render maskesinden çıkarılır: `incir` incirin dış hattını, her `bgy` poligonu
+görünen lekenin dış hattını izler. Roboflow'da Object Detection projesine
+kutulu, Instance Segmentation projesine poligonlu zip yüklenir.
+
+Çıktı (`sim/results/synth/`, Roboflow'a YOLO veri seti olarak yüklenir ve
+bölmeleri korunur):
+
+```
+data.yaml                          # sınıflar: 0 fig, 1 fluorescence
+train|valid|test/images/*.jpg      # synth_f0001_v1.jpg = 1. incir, 1. görüş
+train|valid|test/labels/*.txt      # YOLO: sınıf cx cy w h  |  segment: sınıf x1 y1 x2 y2 ... (0..1)
+manifest.csv                       # her görüntünün gerçek durumu (enfekte, güç, görüş, ...)
+../synth-preview.jpg               # --preview: etiketleri çizilmiş örnekler (veri setinin dışında)
+raw/                               # --raw: karanlık / beyaz / uv kareleri (PNG)
+```
+
+- **Bölme incire göredir.** Bir incirin bütün görüşleri aynı kümeye düşer,
+  enfekte / temiz oranı kümeler arasında dengelenir. Roboflow'da *Rebalance*
+  kullanılmamalıdır.
+- **Görüşler:** her görüşte incir rastgele döner, ters yatabilir, tabla
+  üzerinde kayar; `--bottom` oranında görüş mikanın altından alınır. Işık,
+  pozlama, odak ve sensör gürültüsü her karede değişir.
+- **Etiket kuralı rehberle aynıdır:** leke incirin kameraya bakmayan
+  yüzündeyse o kareye `bgy` kutusu çizilmez. Çok küçük lekeler
+  (`--min-spot-px`, varsayılan 12 piksel) etiketlenmez.
+- **Zor negatifler:** temiz incirlerin bir kısmında şeker kabuğu
+  (`--sugar`) vardır ve UV altında soluk parlar. Bazı karelerde tablada toz
+  ve tüy de bulunur. Bunların hiçbiri `bgy` değildir.
+- `--input`: `fused` (varsayılan; beyaz × 0,6 + (UV − karanlık) × 2,5,
+  `AFLA_MODEL_INPUT=fused`), `fluo` (UV − karanlık), `uv` (ham UV karesi)
+  veya `white`. Eğitimde hangisi kullanılırsa çalışma zamanında da o
+  seçilmelidir.
+
+Sentetik görüntüler gerçek fotoğrafların yerini tutmaz. Roboflow'da ayrı bir
+batch'te (veya ayrı projede) tutulmalı, **gerçek test kümesine
+karıştırılmamalı** ve sonuçlar raporlanırken sentetik veriyle elde edildiği
+belirtilmelidir.
+
 ## Bilinen sınırlamalar
 
 - Floresans fiziksel değil, görsel bir emülasyondur; eşikler gerçek
