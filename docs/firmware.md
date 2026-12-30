@@ -58,7 +58,7 @@ geçilir (diyagramda sadeleştirmek için çizilmedi).
 1. **Bloklamayan döngü.** `tick()` hiçbir zaman beklemez; güvenlik girişleri
    her döngüde okunur.
 2. **Güvenli tarafta hata.** Linux tarafından beklenen her şeyin zaman aşımı
-   vardır. Şüphede kalınan incir şüpheli kutusuna gider (`kSortForced`).
+   vardır. Şüphede kalınan incir şüpheli rayına gider (`kSortForced`).
 3. **UV tavanı.** UV, durum makinesinden bağımsız olarak
    `uv_max_pulse_ms` (300 ms) sonunda her koşulda kapatılır. İki darbe
    arasında en az `uv_min_off_ms` (250 ms) karanlık kalır; yüksek güçlü 365 nm
@@ -106,14 +106,14 @@ karışmaz. Kamera pozlaması sabitlenmelidir (otomatik pozlama karanlık kareyi
 |-------|-------|
 | Kapak açıldı (limit switch) | Kesme → UV, beyaz LED, bant anında kapanır; `Fault/LidOpen` kilitlenir |
 | Acil stop / kablo koptu | NC kontak: açık devre = basılı. Aynı tepki, `Fault/EStop` |
-| Linux karar vermedi | `verdict_timeout_ms` sonra UV kapalı, incir şüpheli kutusuna |
-| Linux kare almadı | 1 tekrar, sonra incir şüpheli kutusuna |
+| Linux karar vermedi | `verdict_timeout_ms` sonra UV kapalı, incir şüpheli rayına |
+| Linux kare almadı | 1 tekrar, sonra incir şüpheli rayına |
 | Linux heartbeat yok | `host_timeout_ms` (3 s) sonra bant durur, yeni incir beslenmez |
 | İncir tabladan düşmedi | 1 kez daha eğilir, sonra `Fault/TrayJam` |
 | Açılışta kabin açık | Doğrudan `Fault` |
 
 `Fault` mandallıdır: kabin güvenli hale gelse bile `Reset` komutu gerekir.
-Reset anında tablada incir varsa, eksik incelendiği için şüpheli kutusuna
+Reset anında tablada incir varsa, eksik incelendiği için şüpheli rayına
 atılır.
 
 ## Birim testleri

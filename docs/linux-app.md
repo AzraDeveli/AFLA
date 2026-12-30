@@ -81,7 +81,7 @@ Tüm alanlar `afla/config.py` içinde. Ortam değişkeniyle değiştirilir:
 
 ## Web paneli
 
-`http://<adres>:7000`. Canlı son görüntü (beyaz | floresans, kutularla),
+`http://<adres>:7000`. Canlı son görüntü (üst/alt görüş; beyaz | floresans, kutularla),
 durum hattı, sayaçlar, ret oranı, ortalama döngü süresi, olay günlüğü,
 her incirin fotoğrafı, parti açma ve CSV indirme. İnternetsiz çalışır
 (harici font / kütüphane yok).

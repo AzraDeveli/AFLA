@@ -17,18 +17,27 @@ elle seçmesiyle yapılıyor. AFLA aynı işi kapalı bir kabinde yapar: bant
 incirleri tek tek tablaya bırakır, incir sırasıyla **karanlık**, **beyaz ışık**
 ve **365 nm UV-A darbesi** altında görüntülenir. UV karesinden karanlık kare
 çıkarılarak ortam ışığı temizlenir, model inciri ve parlak yeşilimsi-sarı
-(BGY) floresans bölgelerini bulur, tabla servo ile eğilerek inciri **temiz** ya
-da **şüpheli** kutusuna bırakır. Her incirin kaydı ve fotoğrafı tutulur;
-sistem internetsiz çalışır ve işçinin UV ışığa maruz kalmasını ortadan kaldırır.
+(BGY) floresans bölgelerini bulur. İncir üstten temiz görünürse kamera kolu
+mikanın altına döner ve aynı üç kare alttan çekilir; iki görüşten biri
+şüpheli derse tabla servo ile eğilerek inciri **temiz** ya da **şüpheli**
+rayına bırakır. Her incirin kaydı ve fotoğrafı tutulur; sistem internetsiz
+çalışır ve işçinin UV ışığa maruz kalmasını ortadan kaldırır.
 
 > AFLA laboratuvar analizinin yerini almaz; UV altında elle yapılan ön
 > ayıklamayı otomatikleştirir.
 
+## Tanıtım videosu
+
+[![AFLA 3D tanıtım videosu](https://img.youtube.com/vi/CEGGuroUj24/hqdefault.jpg)](https://youtu.be/CEGGuroUj24)
+
+*[AFLA: UV Işığıyla Kuru İncir Ön Ayıklama Sistemi | 3D Tanıtım](https://youtu.be/CEGGuroUj24)*
+
 ![AFLA operatör paneli](docs/images/panel.png)
 
-*Operatör paneli (simülasyondan): canlı son görüntü (beyaz ışık | UV − karanlık
-floresans, tespit kutularıyla), çalışma durumu, parti sayaçları, ret oranı ve
-her incirin kaydı. Telefondan ya da bilgisayardan `http://<uno-q>:7000`.*
+*Operatör paneli (simülasyondan): canlı son görüntü (üst/alt görüş; beyaz
+ışık | UV − karanlık floresans, tespit kutularıyla), çalışma durumu, parti
+sayaçları, ret oranı ve her incirin kaydı. Telefondan ya da bilgisayardan
+`http://<uno-q>:7000`.*
 
 ## Nasıl çalışır
 
@@ -42,28 +51,32 @@ sequenceDiagram
     MCU->>LNX: UV darbesi (≤300 ms) → UV karesi al
     LNX->>LNX: UV − karanlık, beyaz − karanlık (doğrusal ışıkta)<br/>incir + floresans tespiti
     LNX-->>MCU: temiz / şüpheli
-    MCU->>MCU: tabla eğilir, incir kutuya düşer
+    opt üstten temiz
+        MCU->>LNX: kol mikanın altına döner, karanlık / beyaz / UV (alttan)
+        LNX-->>MCU: temiz / şüpheli
+    end
+    MCU->>MCU: kol yukarı, tabla eğilir, incir raya düşer
 ```
 
 ![Karanlık, beyaz ve UV kareleri](docs/images/capture_phases.png)
 
-*Aynı incirin üç ışık fazı ve ortam ışığı çıkarılmış floresans görüntüsü
-(Gazebo simülasyonundan, kameranın önündeki sarı filtre dahil). Karanlık
-karedeki sarımsı leke kabine sızan ortam ışığıdır; doğrusal ışıkta yapılan
-UV − karanlık farkında tamamen kaybolur. Şeker lekeleri beyaz ışıkta parlar
-ama floresans vermez, enfekte incirdeki lekeler ise UV altında
-yeşilimsi-sarı yanar.*
+*Temiz ve enfekte iki incirin üç ışık fazı ve ortam ışığı çıkarılmış
+floresans görüntüsü (Gazebo simülasyonundan, 71 × 71 × 3 mm mika tabanlı
+tabla ve kameranın önündeki sarı filtre dahil). Karanlık karedeki sarımsı
+leke kabine sızan ortam ışığıdır; doğrusal ışıkta yapılan UV − karanlık
+farkında tamamen kaybolur. Şeker lekeleri beyaz ışıkta parlar ama floresans
+vermez, enfekte incirdeki lekeler ise UV altında yeşilimsi-sarı yanar.*
 
 Şu anki kartımızın (UNO Q) iki işlemcisi iş bölümü yapar:
 
 | | STM32U585 (MCU) | Qualcomm QRB2210 (Linux) |
 |---|---|---|
-| Görev | Bant, LED strobe sırası, tabla servosu, kapak / acil stop | Kamera, ortam ışığı çıkarma, nesne tespiti, karar, kayıt, web paneli |
+| Görev | Bant, LED strobe sırası, tabla ve kamera kolu servosu, kapak / acil stop | Kamera, ortam ışığı çıkarma, iki görüşlü tespit ve karar, kayıt, web paneli |
 | Kod | [`app/sketch/`](app/sketch) | [`app/python/`](app/python), [`app/assets/`](app/assets) |
-| Güvenlik | UV ≤ 300 ms, kapak açılınca her şey anında kesilir, Linux yanıt vermezse incir şüpheli kutusuna | Yalnızca karar verir; MCU'yu bekletemez |
+| Güvenlik | UV ≤ 300 ms, kapak açılınca her şey anında kesilir, Linux yanıt vermezse incir şüpheli rayına gider | Yalnızca karar verir; MCU'yu bekletemez |
 
 Kritik zamanlama ve güvenlik tamamen MCU'dadır. Linux tarafı takılsa bile UV
-kapanır, incir güvenli tarafa (şüpheli kutusu) gider ve bant durur.
+kapanır, incir güvenli tarafa (şüpheli rayı) gider ve bant durur.
 
 ## Hızlı başlangıç
 
@@ -73,7 +86,7 @@ kapanır, incir güvenli tarafa (şüpheli kutusu) gider ve bant durur.
 **Simülasyon (donanımsız):** yalnızca Docker gerekir.
 
 ```bash
-git clone -b simulation https://github.com/AzraDeveli/AFLA.git && cd AFLA
+git clone https://github.com/AzraDeveli/AFLA.git && cd AFLA
 sim/run.sh                 # 30 incir ayıklanır, panel: http://localhost:7000
 sim/run.sh --gui           # Gazebo arayüzüyle (önce hostta: xhost +local:)
 sim/evaluate.sh            # ortam ışığı çıkarma açık/kapalı karşılaştırması
@@ -83,10 +96,11 @@ sim/evaluate.sh            # ortam ışığı çıkarma açık/kapalı karşıla
 |---|---|
 | ![Gazebo'da AFLA kabini](docs/images/sim_overview.png) | ![Gazebo arayüzü](docs/images/sim_gui.png) |
 
-*Gazebo Harmonic'te kabin: bant ve sıradaki incirler, kenarlı eğilen tabla,
-şüpheli (kırmızı) ve temiz (yeşil) kutular. MCU simülatörü karttaki firmware
-çekirdeğinin aynısını çalıştırır; Linux uygulaması karttaki kodun aynısıdır.
-Ayrıntılar ve metrikler: [docs/simulation.md](docs/simulation.md).*
+*Gazebo Harmonic'te güncel istasyon: bant ve sıradaki incirler, 71 × 71 × 3 mm
+mika tabanlı eğilen tabla, mikanın altına dönebilen kamera kolu (G-Tek X52
+webcam + UV-102 fener), temiz (yeşil) ve şüpheli (mavi) raylar. MCU simülatörü
+karttaki firmware çekirdeğinin aynısını çalıştırır; Linux uygulaması karttaki
+kodun aynısıdır. Ayrıntılar ve metrikler: [docs/simulation.md](docs/simulation.md).*
 
 **Testler:**
 
@@ -104,13 +118,14 @@ app/                       Arduino App Lab uygulaması (karta giden her şey)
 ├── python/afla/           Linux: kamera, görüntü işleme, dedektör, karar, kayıt, panel API
 ├── assets/index.html      internetsiz web paneli
 └── models/                YOLO ONNX modeli (depoda değil, bkz. docs/model.md)
-sim/                       Gazebo simülasyonu (yalnızca simulation dalında)
+sim/                       Gazebo simülasyonu (main ile birlikte gelir)
 ├── worlds/afla_cabin.sdf  kabin dünyası
 ├── mcu_sim/               firmware çekirdeğini Gazebo'ya bağlayan MCU simülatörü
-├── tools/                 incir besleyici + floresans + hakem, anlık görüntü, rapor
+├── tools/                 incir besleyici + floresans + hakem, anlık görüntü, sentetik veri seti
 └── run.sh, evaluate.sh    tek komutla Docker içinde çalıştırma ve değerlendirme
-hardware/3d/                mika tabla, kamera kolu, raylar: OpenSCAD kaynağı + STL'ler
-tests/                     firmware (C++) ve uygulama (pytest) testleri
+hardware/3d/               71×71×3 mm mika tabla, kamera kolu/kafası (G-Tek X52 + UV-102),
+                           raylar, T3 elektronik tepsisi ve uç kapağı: OpenSCAD + STL
+tests/                     firmware (C++), uygulama (pytest) ve bileşen test sketch'leri
 docs/                      mimari, protokol, donanım, model, kurulum, logo
 ```
 
@@ -135,10 +150,12 @@ Gazebo, Bridge ↔ TCP, USB kamera ↔ Gazebo kamerası) değişir.
 
 | Dal | Amaç |
 |-----|------|
-| `main` | Karta yüklenen üretim kodu |
-| `simulation` | `main` + Gazebo simülasyonu, Docker ortamı ve değerlendirme araçları |
+| `main` | Güncel üretim kodu, Gazebo simülasyonu, 3D baskı parçaları, sentetik veri seti ve testler |
+| `simulation` | `main` ile senkron tutulan simülasyon dalı |
 
-Her özellik ayrı bir dalda geliştirilir ve PR ile birleştirilir.
+`simulation-synth-dataset` dalındaki Roboflow sentetik veri seti üreticisi de
+`main`'e birleştirildi. Her özellik ayrı bir dalda geliştirilir ve PR ile
+birleştirilir.
 
 ## Lisans
 

@@ -26,7 +26,7 @@ kare onayı ve karar zaten cevap beklemez.
 | Yöntem | Parametreler | Açıklama |
 |--------|--------------|----------|
 | `afla_capture` | `seq:int, phase:int, view:int` | Işık hazır, bir sonraki taze kareyi al. `view`: 0 üst, 1 alt (mikadan) |
-| `afla_sorted` | `seq:int, verdict:int, flags:int` | İncir kutuya düştü. `flags & 1`: zorunlu ret |
+| `afla_sorted` | `seq:int, verdict:int, flags:int` | İncir raya düştü. `flags & 1`: zorunlu ret |
 | `afla_event` | `event:int, arg:int` | Bkz. olay tablosu |
 
 ## Bir incirin akışı
@@ -88,7 +88,7 @@ sequenceDiagram
 ## Sağlamlık kuralları
 
 - Her mesaj `seq` taşır. Eski bir incire ait onay ya da karar
-  (`StaleMessage`) yok sayılır, yanlış incir yanlış kutuya gidemez.
+  (`StaleMessage`) yok sayılır, yanlış incir yanlış raya gidemez.
 - Karar, MCU `AwaitVerdict`'e geçmeden gelirse saklanır ve kullanılır.
 - Bağlantı koparsa MCU zaman aşımlarıyla güvenli tarafa geçer; Linux
   yeniden bağlanınca `afla_status` ile durumu okur.

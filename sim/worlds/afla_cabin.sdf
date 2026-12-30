@@ -428,7 +428,7 @@
     <!-- Sim-only overview camera for screenshots / videos (/afla/sim/overview). -->
     <model name="overview_rig">
       <static>true</static>
-      <pose>0.30 -0.30 0.36 0 0.42 2.356</pose>
+      <pose>0.22 -0.225 0.38 0 0.49 2.31</pose>
       <link name="cam">
         <sensor name="overview" type="camera">
           <topic>afla/sim/overview</topic>

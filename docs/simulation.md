@@ -271,6 +271,12 @@ altta olan 4/4), 0/42 yanlış ret, 0 düşen, 9,9 incir/dk.
 incirlerin tablada kalış x'i −2,0..−0,1 mm (ortalama −1,1), y'i −7,2..5,0 mm
 — kamera ekseninde ortada.
 
+Mika tabla, kamera kafası ve kıvrımlı incir modeliyle 30 incirlik koşu
+(27 Aralık 2026, `sim/run.sh --figs 30 --seed 7`, CPU): 9/9 enfekte yakalandı
+(lekesi altta olan 1/1), 0/21 yanlış ret, 0 düşen, 0/1 şeker lekeli incir
+reddedildi, verim 10,5 incir/dk; incirlerin tablada kalışı x −4,6..0,8 mm
+(ortalama −1,5), y −7,6..8,0 mm (ortalama −0,2).
+
 ### Tek kameralı eski düzen (28 Kasım 2026)
 
 `sim/evaluate.sh 60 2026` (28 Kasım 2026, klasik dedektör, YOLO modeli henüz
@@ -291,7 +297,7 @@ yok). Aynı 60 incirlik parti (18 enfekte, 42 temiz, 14'ünde şeker lekesi)
 Enfekte: 18, temiz: 42. İki koşu aynı tohumla birebir aynı incir partisini kullanır.
 
 Uygulamanın kendi kayıtlarından: karar süresi ortalama **31 ms** (en fazla
-67 ms); ilk kare isteğinden incirin kutuya düşmesine kadar ortalama
+67 ms); ilk kare isteğinden incirin raya düşmesine kadar ortalama
 **1,14 s** (en fazla 1,25 s). İki incir arasındaki süre (≈ 3,8 s) besleme
 tarafından belirleniyor: bant 0,06 m/s, incirler arası ≥ 9 cm.
 
