@@ -13,6 +13,7 @@ const char* toString(State s) {
     case State::Sorting: return "Sorting";
     case State::Returning: return "Returning";
     case State::Fault: return "Fault";
+    case State::ArmMoving: return "ArmMoving";
   }
   return "?";
 }
@@ -44,5 +45,7 @@ const char* toString(Verdict v) {
   }
   return "?";
 }
+
+const char* toString(View v) { return v == View::Bottom ? "Bottom" : "Top"; }
 
 }  // namespace afla

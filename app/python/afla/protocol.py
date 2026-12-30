@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 # Linux -> MCU (provided by the sketch). All are fire-and-forget notifies
 # except STATUS, because Bridge handlers on the Linux side must not block on
@@ -30,6 +30,12 @@ class Phase(IntEnum):
     UV = 2
 
 
+class View(IntEnum):
+    """Side of the fig the camera arm looks at (bottom = through the mica)."""
+    TOP = 0
+    BOTTOM = 1
+
+
 class Verdict(IntEnum):
     NONE = 0
     CLEAN = 1
@@ -46,6 +52,7 @@ class State(IntEnum):
     SORTING = 6
     RETURNING = 7
     FAULT = 8
+    ARM_MOVING = 9
 
 
 class Fault(IntEnum):

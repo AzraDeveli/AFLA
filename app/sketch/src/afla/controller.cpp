@@ -9,6 +9,8 @@ void Controller::begin() {
   now_ = hal_.nowMs();
   allOff();
   hal_.setTrayAngle(cfg_.tray_level_deg);
+  hal_.setArmAngle(cfg_.arm_top_deg);
+  view_ = View::Top;
   uv_off_since_ = now_ - cfg_.uv_min_off_ms;  // first pulse allowed at once
   last_heartbeat_ = now_;
   state_ = State::Idle;
@@ -121,6 +123,11 @@ void Controller::command(Command cmd) {
         ++seq_;
         startSort(Verdict::Suspicious, kSortForced);
       } else {
+        // IR sits on the arm: bring it back up before the next fig.
+        if (view_ != View::Top) {
+          view_ = View::Top;
+          hal_.setArmAngle(cfg_.arm_top_deg);
+        }
         enter(State::Idle);
       }
       break;
@@ -214,9 +221,23 @@ void Controller::startSort(Verdict v, uint8_t flags) {
   verdict_ = v;
   sort_flags_ = flags;
   sort_attempts_ = 0;
-  hal_.setTrayAngle(v == Verdict::Clean ? cfg_.tray_clean_deg
-                                        : cfg_.tray_suspect_deg);
+  if (view_ != View::Top) {
+    moveArm(View::Top);  // ArmMoving tilts the tray once the arm is up
+    return;
+  }
+  tilt();
+}
+
+void Controller::tilt() {
+  hal_.setTrayAngle(verdict_ == Verdict::Clean ? cfg_.tray_clean_deg
+                                               : cfg_.tray_suspect_deg);
   enter(State::Sorting);
+}
+
+void Controller::moveArm(View v) {
+  view_ = v;
+  hal_.setArmAngle(v == View::Top ? cfg_.arm_top_deg : cfg_.arm_bottom_deg);
+  enter(State::ArmMoving);
 }
 
 void Controller::tick() {
@@ -249,6 +270,7 @@ void Controller::tick() {
       if (hal_.figOnTray()) {
         belt_overrun_ = true;  // belt stops after feed_overrun_ms
         ++seq_;
+        view_ = View::Top;
         verdict_received_ = false;
         verdict_ = Verdict::None;
         enter(State::Settling);
@@ -283,7 +305,7 @@ void Controller::tick() {
         break;
       }
       if (elapsed(state_since_, cfg_.light_settle_ms)) {
-        link_.requestFrame(seq_, phase_);
+        link_.requestFrame(seq_, phase_, view_);
         enter(State::AwaitFrame);
       }
       break;
@@ -311,11 +333,26 @@ void Controller::tick() {
       break;
 
     case State::AwaitVerdict:
-      if (verdict_received_) {
+      if (verdict_received_ && verdict_ == Verdict::Clean && view_ == View::Top) {
+        // Clean from above: the spots may be underneath. Look from below.
+        verdict_received_ = false;
+        verdict_ = Verdict::None;
+        moveArm(View::Bottom);
+      } else if (verdict_received_) {
         startSort(verdict_, 0);
       } else if (elapsed(state_since_, cfg_.verdict_timeout_ms)) {
         link_.reportEvent(Event::VerdictTimeout, seq_);
         startSort(Verdict::Suspicious, kSortForced);
+      }
+      break;
+
+    case State::ArmMoving:
+      if (!elapsed(state_since_, cfg_.arm_move_ms)) break;
+      if (view_ == View::Bottom) {
+        phase_retries_ = 0;
+        beginPhase(Phase::Dark);
+      } else {
+        tilt();  // arm is up again: sort the verdict stored by startSort()
       }
       break;
 

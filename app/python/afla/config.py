@@ -21,8 +21,8 @@ class Config:
     # --- camera -------------------------------------------------------------
     camera: str = "auto"            # "usb", "gz" or "auto" (by platform)
     usb_device: int = 0
-    usb_width: int = 640
-    usb_height: int = 480
+    usb_width: int = 1280   # G-Tek X52 is a 720p camera
+    usb_height: int = 720
     usb_exposure: float = -1.0      # <0: leave the driver default
     gz_image_topic: str = "/afla/camera"
     # Fresh-frame guard: a frame counts as taken under the requested light

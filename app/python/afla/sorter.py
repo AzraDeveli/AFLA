@@ -3,12 +3,16 @@
 MCU                                   Linux (this module)
 ---                                   -------------------
 LEDs for phase, wait light_settle
-afla_capture(seq, phase)  ------->    grab first fresh frame
+afla_capture(seq, phase, view) --->   grab first fresh frame
                           <-------    afla_frame_done(seq, phase)
 ... dark, white, uv ...
                                       ambient subtraction + detector + decide
                           <-------    afla_verdict(seq, verdict)
-tilt tray, level again
+(top view clean: arm swings under the
+ mica tray, the same three frames are
+ taken with view = bottom and decided
+ again)
+arm up, tilt tray, level again
 afla_sorted(seq, verdict) ------->    store record, update panel
 
 Bridge handlers must return quickly and may not call Bridge.call(), so the
@@ -74,8 +78,9 @@ class Sorter:
         return self.mcu
 
     # --- Bridge handlers (dedicated thread, must be fast) ---------------------
-    def _on_capture(self, seq, phase) -> None:
-        self._jobs.put(("capture", int(seq), P.Phase(int(phase)), time.monotonic()))
+    def _on_capture(self, seq, phase, view=0) -> None:
+        self._jobs.put(("capture", int(seq), P.Phase(int(phase)), P.View(int(view)),
+                        time.monotonic()))
 
     def _on_sorted(self, seq, verdict, flags) -> None:
         self._jobs.put(("sorted", int(seq), P.Verdict(int(verdict)), int(flags)))
@@ -111,16 +116,18 @@ class Sorter:
             except Exception:
                 log.exception("job %s failed", job[0])
 
-    def _capture(self, seq: int, phase: P.Phase, requested_at: float) -> None:
+    def _capture(self, seq: int, phase: P.Phase, view: P.View, requested_at: float) -> None:
         frame = self.camera.grab_fresh(requested_at, self.cfg.frame_guard_ms / 1000,
                                        self.cfg.frame_timeout_ms / 1000)
         if frame is None:
             log.warning("seq %d: no fresh %s frame", seq, phase.name)
             return  # MCU times out and retries / rejects
-        if self._current is None or self._current.seq != seq or phase == P.Phase.DARK:
-            self._current = CaptureSet(seq)
+        cur = self._current
+        if cur is None or cur.seq != seq or cur.view != view or phase == P.Phase.DARK:
+            self._current = CaptureSet(seq, view=view)
             with self._lock:
-                self._pending[seq] = {"t_first": requested_at}
+                # the bottom view keeps the cycle start of the top view
+                self._pending.setdefault(seq, {}).setdefault("t_first", requested_at)
         self._current.frames[phase] = frame.image
         self.bridge.notify(P.RPC_FRAME_DONE, seq, int(phase))
         if phase == P.Phase.UV and self._current.complete():
@@ -136,12 +143,13 @@ class Sorter:
                              image_center=(w / 2, h / 2))
         self.bridge.notify(P.RPC_VERDICT, cs.seq, int(d.verdict))
         dt = (time.monotonic() - t0) * 1000
-        log.info("seq %d -> %s (%s, %d fluo, %.0f ms)", cs.seq, d.verdict.name, d.reason,
-                 d.fluo_regions, dt)
+        log.info("seq %d %s -> %s (%s, %d fluo, %.0f ms)", cs.seq, cs.view.name.lower(),
+                 d.verdict.name, d.reason, d.fluo_regions, dt)
         image = self._save_image(cs, d)
         with self._lock:
+            # a bottom-view decision replaces the (clean) top-view one
             self._pending.setdefault(cs.seq, {}).update(
-                decision=d, decision_ms=dt, image=image)
+                decision=d, decision_ms=dt, image=image, view=cs.view)
 
     def _sorted(self, seq: int, verdict: P.Verdict, flags: int) -> None:
         with self._lock:
@@ -150,13 +158,16 @@ class Sorter:
             for old in [s for s in self._pending if s < seq]:
                 self._pending.pop(old)
         d: Decision | None = info.get("decision")
+        reason = d.reason if d and not flags & P.SORT_FORCED else "mcu_timeout_or_fault"
+        if d and info.get("view") == P.View.BOTTOM:
+            reason = "bottom:" + reason
         t_first = info.get("t_first")
         self.store.add_fig(
             seq=seq,
             verdict=verdict.name,
             model_verdict=d.verdict.name if d else "",
             forced=int(bool(flags & P.SORT_FORCED)),
-            reason=(d.reason if d and not flags & P.SORT_FORCED else "mcu_timeout_or_fault"),
+            reason=reason,
             fluo_regions=d.fluo_regions if d else 0,
             max_fluo_conf=d.max_fluo_conf if d else 0.0,
             decision_ms=info.get("decision_ms"),
@@ -168,7 +179,8 @@ class Sorter:
         """Panel / audit image: white frame | fluorescence, with boxes."""
         fluo = fluorescence_image(cs, self.cfg.ambient_subtraction)
         fluo_vis = cv2.convertScaleAbs(fluo, alpha=2.5)
-        left = annotate(cs.white, [x for x in d.detections if x.label == "fig"], f"#{cs.seq}")
+        tag = f"#{cs.seq}" + (" alt" if cs.view == P.View.BOTTOM else "")
+        left = annotate(cs.white, [x for x in d.detections if x.label == "fig"], tag)
         right = annotate(fluo_vis, d.detections)
         panel = np.hstack([left, right])
         # verdict bar on top (green = clean, BGY yellow-green = suspicious)
@@ -178,8 +190,10 @@ class Sorter:
         if not ok:
             return ""
         self.latest_jpeg = jpg.tobytes()
-        self.latest_info = {"seq": cs.seq, "verdict": d.verdict.name, "reason": d.reason}
-        name = f"fig_{self.store.batch_id}_{cs.seq:06d}.jpg"
+        self.latest_info = {"seq": cs.seq, "verdict": d.verdict.name, "reason": d.reason,
+                            "view": cs.view.name}
+        suffix = "_bottom" if cs.view == P.View.BOTTOM else ""
+        name = f"fig_{self.store.batch_id}_{cs.seq:06d}{suffix}.jpg"
         Path(self.cfg.media_dir, name).write_bytes(self.latest_jpeg)
         # small thumbnail for the record table (the panel image is ~40 kB)
         thumb = cv2.resize(panel, (192, 72), interpolation=cv2.INTER_AREA)
@@ -195,7 +209,8 @@ class Sorter:
         raw = Path(self.cfg.media_dir, "raw")
         raw.mkdir(parents=True, exist_ok=True)
         for phase, img in cs.frames.items():
-            cv2.imwrite(str(raw / f"b{self.store.batch_id}_s{cs.seq:06d}_{phase.name.lower()}.png"), img)
+            cv2.imwrite(str(raw / f"b{self.store.batch_id}_s{cs.seq:06d}_{cs.view.name.lower()}"
+                                  f"_{phase.name.lower()}.png"), img)
 
     def _prune_media(self) -> None:
         files = sorted(Path(self.cfg.media_dir).glob("fig_*.jpg"), key=lambda p: p.stat().st_mtime)

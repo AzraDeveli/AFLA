@@ -10,7 +10,7 @@
 //   afla_status() -> String               "state,fault,seq,run,clean,susp,forced"
 //
 // Direction MCU -> Linux (notifications, provided by Python):
-//   afla_capture(seq:int, phase:int)      grab the next fresh frame now
+//   afla_capture(seq:int, phase:int, view:int)  grab the next fresh frame now
 //   afla_sorted(seq:int, verdict:int, flags:int)
 //   afla_event(event:int, arg:int)        Event enum
 #pragma once
@@ -25,4 +25,4 @@
 #define AFLA_RPC_SORTED "afla_sorted"
 #define AFLA_RPC_EVENT "afla_event"
 
-#define AFLA_PROTOCOL_VERSION 1
+#define AFLA_PROTOCOL_VERSION 2

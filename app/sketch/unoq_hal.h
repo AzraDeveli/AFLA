@@ -15,6 +15,7 @@ class UnoQHal : public Hal {
   void setWhite(uint8_t duty) override;
   void setUv(uint8_t duty) override;
   void setTrayAngle(int16_t deg) override;
+  void setArmAngle(int16_t deg) override;
   bool figOnTray() override;
   bool lidClosed() override;
   bool estopActive() override;
@@ -24,7 +25,7 @@ class UnoQHal : public Hal {
 // Sends MCU -> Linux notifications through Arduino_RouterBridge.
 class BridgeLink : public HostLink {
  public:
-  void requestFrame(uint32_t seq, Phase phase) override;
+  void requestFrame(uint32_t seq, Phase phase, View view) override;
   void reportSorted(uint32_t seq, Verdict verdict, uint8_t flags) override;
   void reportEvent(Event event, uint32_t arg) override;
 };

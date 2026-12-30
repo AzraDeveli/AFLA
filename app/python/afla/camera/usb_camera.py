@@ -12,7 +12,7 @@ log = logging.getLogger(__name__)
 
 
 class UsbCamera(Camera):
-    def __init__(self, device: int = 0, width: int = 640, height: int = 480,
+    def __init__(self, device: int = 0, width: int = 1280, height: int = 720,
                  exposure: float = -1.0) -> None:
         super().__init__()
         self._cap = cv2.VideoCapture(device, cv2.CAP_V4L2)

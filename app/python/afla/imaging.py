@@ -18,13 +18,14 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from .protocol import Phase
+from .protocol import Phase, View
 
 
 @dataclass
 class CaptureSet:
     seq: int
     frames: dict = field(default_factory=dict)  # Phase -> BGR image
+    view: View = View.TOP
 
     def complete(self) -> bool:
         return all(p in self.frames for p in Phase)

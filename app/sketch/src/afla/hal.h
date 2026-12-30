@@ -29,6 +29,7 @@ class Hal {
   virtual void setWhite(uint8_t duty) = 0;
   virtual void setUv(uint8_t duty) = 0;
   virtual void setTrayAngle(int16_t deg) = 0;
+  virtual void setArmAngle(int16_t deg) = 0;  // camera arm servo
 
   // Sensors -----------------------------------------------------------------
   virtual bool figOnTray() = 0;    // IR sensor looking at the tray
@@ -43,9 +44,9 @@ class HostLink {
  public:
   virtual ~HostLink() = default;
 
-  // Ask Linux to grab the next fresh camera frame for this phase and ack it
-  // with Controller::onFrameCaptured(seq, phase).
-  virtual void requestFrame(uint32_t seq, Phase phase) = 0;
+  // Ask Linux to grab the next fresh camera frame for this phase and view
+  // and ack it with Controller::onFrameCaptured(seq, phase).
+  virtual void requestFrame(uint32_t seq, Phase phase, View view) = 0;
   // A fig has been dropped into a bin.
   virtual void reportSorted(uint32_t seq, Verdict verdict, uint8_t flags) = 0;
   // Asynchronous event (see Event).

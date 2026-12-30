@@ -14,6 +14,8 @@
 
 // Tray: MG996R servo.
 #define AFLA_PIN_TRAY_SERVO 10
+// Camera arm (camera + LEDs + IR, swings under the mica tray): MG996R servo.
+#define AFLA_PIN_ARM_SERVO 11
 
 // Sensors / safety inputs (all with INPUT_PULLUP).
 #define AFLA_PIN_FIG_IR 2     // E18-D80NK, NPN open collector, LOW = object

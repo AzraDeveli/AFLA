@@ -11,6 +11,8 @@ struct FakeHal : afla::Hal {
   bool belt = false;
   uint8_t white = 0, uv = 0;
   int16_t tray = -1;
+  int16_t arm = -1;
+  int tilts_with_arm_down = 0;  // tray must never tilt into the swinging arm
   bool fig = false, lid = true, estop = false;
   // fig falls off when the tray is tilted (unless jammed)
   bool jammed = false;
@@ -23,8 +25,10 @@ struct FakeHal : afla::Hal {
   void setUv(uint8_t d) override { uv = d; }
   void setTrayAngle(int16_t d) override {
     tray = d;
+    if (d != 90 && arm != 0) ++tilts_with_arm_down;
     if (d != 90 && !jammed) fig = false;
   }
+  void setArmAngle(int16_t d) override { arm = d; }
   bool figOnTray() override { return fig; }
   bool lidClosed() override { return lid; }
   bool estopActive() override { return estop; }
@@ -37,8 +41,8 @@ struct Msg {
 
 struct FakeLink : afla::HostLink {
   std::vector<Msg> log;
-  void requestFrame(uint32_t s, afla::Phase p) override {
-    log.push_back({"capture", s, (uint32_t)p, 0});
+  void requestFrame(uint32_t s, afla::Phase p, afla::View v) override {
+    log.push_back({"capture", s, (uint32_t)p, (uint32_t)v});
   }
   void reportSorted(uint32_t s, afla::Verdict v, uint8_t f) override {
     log.push_back({"sorted", s, (uint32_t)v, f});
